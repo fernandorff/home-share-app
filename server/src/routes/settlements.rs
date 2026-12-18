@@ -107,7 +107,7 @@ pub async fn post(State(state): State<AppState>, house: ActiveHouse, body: Bytes
     if from == to {
         return Err(bad("The payment must be between two different people", "SETTLEMENT_SAME_USER"));
     }
-    let Some(amount) = body["amount"].as_f64().filter(|a| a.is_finite() && *a > 0.0) else {
+    let Some(amount) = body["amount"].as_f64().filter(|a| a.is_finite() && *a >= 0.01) else {
         return Err(bad("Amount must be greater than zero", "AMOUNT_INVALID"));
     };
     if !input::is_cents(amount) {

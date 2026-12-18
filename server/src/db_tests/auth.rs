@@ -82,3 +82,53 @@ async fn cron_routes_need_their_bearer() {
     unchanged(&fx.state, fx.a.id, &before_a).await;
     unchanged(&fx.state, fx.b.id, &before_b).await;
 }
+
+/// A page number far past the data is an empty page, not an overflow (panic in debug, negative OFFSET in release).
+#[tokio::test]
+async fn a_huge_page_number_is_an_empty_page() {
+    let fx = two_houses().await;
+    let res = fx.alice.get("/api/expenses?page=9223372036854775807&pageSize=100000").await.is(200);
+    assert_eq!(res.body["expenses"], Value::Array(vec![]));
+}
+
+/// Password guessing against one account is capped per username: a per-IP limit alone is beaten by rotating the
+/// client-supplied X-Real-IP header (Cloudflare passes it through to the origin).
+#[tokio::test]
+async fn guessing_one_password_is_rate_limited_per_username() {
+    let (app, _) = server();
+    let victim = register(&app, "Guess", &suffix()).await;
+    let attempt = || request(&app, "POST", "/api/auth/login", None, json!({ "username": victim.username, "password": "wrong1234x" }));
+    let right = || request(&app, "POST", "/api/auth/login", None, json!({ "username": victim.username, "password": "pass1234word" }));
+    for _ in 0..12 {
+        right().await.is(200); // correct logins are not counted
+    }
+    for _ in 0..10 {
+        attempt().await.refused(401, "INVALID_CREDENTIALS");
+    }
+    attempt().await.refused(429, "RATE_LIMITED");
+}
+
+/// The form clears notes by sending `notes: null`; a body without the key keeps them (spec of PUT /api/expenses).
+#[tokio::test]
+async fn null_notes_clear_an_expense_note() {
+    let fx = two_houses().await;
+    let alice = fx.alice.in_house(fx.a.id);
+    let body = |notes: Value| json!({ "description": "Notes", "amount": 3, "payerId": alice.id, "notes": notes });
+    let id = alice.send("POST", "/api/expenses", body(json!("keep me"))).await.is(201).body["expense"]["publicId"].as_str().unwrap().to_string();
+    let path = format!("/api/expenses/{id}");
+    let mut without = body(Value::Null);
+    without.as_object_mut().unwrap().remove("notes");
+    assert_eq!(alice.send("PUT", &path, without).await.is(200).body["expense"]["notes"], json!("keep me"));
+    assert_eq!(alice.send("PUT", &path, body(Value::Null)).await.is(200).body["expense"]["notes"], Value::Null);
+}
+
+/// A tiny amount that rounds to 0.00 is refused, for an expense and for a payment.
+#[tokio::test]
+async fn amounts_that_round_to_zero_are_refused() {
+    let fx = two_houses().await;
+    let alice = fx.alice.in_house(fx.a.id);
+    alice.send("POST", "/api/expenses", json!({ "description": "x", "amount": 1e-10, "payerId": alice.id })).await.refused(400, "AMOUNT_INVALID");
+    alice.send("POST", "/api/settlements", json!({ "fromUserId": fx.bea.id, "toUserId": alice.id, "amount": 1e-10 })).await.refused(400, "AMOUNT_INVALID");
+    let rule = json!({ "description": "x", "amount": 1e-10, "payerId": alice.id, "dayOfMonth": 5 });
+    alice.send("POST", "/api/recurring-expenses", rule).await.refused(400, "AMOUNT_INVALID");
+}

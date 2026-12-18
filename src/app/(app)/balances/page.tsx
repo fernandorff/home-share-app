@@ -57,6 +57,7 @@ export default function BalancesPage() {
 
   useEffect(() => {
     setLoading(true);
+    setData(null); // a failed load must not leave the previous house's balances on screen
     load();
   }, [activeGroup?.id, load]);
 

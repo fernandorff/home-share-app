@@ -51,7 +51,7 @@ pub fn js_trim(s: &str) -> &str {
 }
 
 /// C0 control characters except tab, newline and carriage return.
-fn has_control(s: &str) -> bool {
+pub fn has_control(s: &str) -> bool {
     s.chars().any(|c| (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r'))
 }
 
@@ -83,7 +83,7 @@ pub fn validate(body: &Value) -> Result<ExpenseInput, ApiError> {
             return Err(fail("Notes contain invalid characters", "NOTES_INVALID"));
         }
     }
-    let Some(amount) = body["amount"].as_f64().filter(|a| a.is_finite() && *a > 0.0) else {
+    let Some(amount) = body["amount"].as_f64().filter(|a| a.is_finite() && *a >= 0.01) else {
         return Err(fail("Amount must be greater than zero", "AMOUNT_INVALID"));
     };
     if !input::is_cents(amount) {
@@ -172,6 +172,7 @@ mod tests {
         assert_eq!(code(json!({ "description": "a\u{0}" })), "DESCRIPTION_INVALID");
         assert_eq!(code(json!({ "description": "a", "notes": 3 })), "NOTES_INVALID");
         assert_eq!(code(json!({ "description": "a", "amount": 1.001 })), "AMOUNT_PRECISION");
+        assert_eq!(code(json!({ "description": "a", "amount": 1e-10 })), "AMOUNT_INVALID"); // would round to 0.00
         assert_eq!(code(json!({ "description": "a", "amount": 1 })), "PAYER_REQUIRED");
         assert_eq!(code(json!({ "description": "a", "amount": 1, "payerId": 1, "participants": {} })), "PARTICIPANTS_INVALID");
         assert_eq!(code(json!({ "description": "a", "amount": 1, "payerId": 1, "splitEqually": false })), "SPLIT_EMPTY");

@@ -162,10 +162,20 @@ pub async fn login(State(state): State<AppState>, headers: HeaderMap, body: Byte
     let user = user_by(&db, "username", &username).await.map_err(|e| fail(&e))?;
     let invalid = || bad(StatusCode::UNAUTHORIZED, "Incorrect username or password", "INVALID_CREDENTIALS");
     let Some(user) = user else { return Err(invalid()) };
+    // The IP above comes from a header the client can set, so wrong passwords are also capped per account.
+    // Keyed by id (only real accounts get a key); a correct login does not count. shortcut: an attacker who keeps
+    // guessing also keeps the owner out of password login meanwhile (Google login still works).
+    let guesses = format!("login:user:{}", user.id);
+    if crate::rate_limit::exhausted(&guesses, 10, Duration::from_secs(60)) {
+        return Err(too_many());
+    }
     match &user.password {
         None if user.google_id.is_some() => Err(bad(StatusCode::UNAUTHORIZED, "This account signs in with Google", "USE_GOOGLE")),
         None => Err(invalid()),
-        Some(h) if !verify(password, h) => Err(invalid()),
+        Some(h) if !verify(password, h) => {
+            limited(guesses);
+            Err(invalid())
+        }
         Some(_) => {
             let token = sign(&state, user.id, &user.public_id, &user.name, user.session_version, None);
             let out = json!({ "user": { "id": user.id, "publicId": user.public_id, "name": user.name } });

@@ -365,7 +365,8 @@ export function ExpenseFormModal({
       platforms: [...selPlatforms],
       paymentMethods: [...selPayments],
       description: description.trim(),
-      notes: notes.trim() === "" ? undefined : notes.trim(),
+      // null, not undefined: JSON drops undefined keys, and a missing key leaves the old notes in place on edit.
+      notes: notes.trim() === "" ? null : notes.trim(),
       categories: [...selCategories],
       amount,
       date,

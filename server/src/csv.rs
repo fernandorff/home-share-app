@@ -170,14 +170,19 @@ pub fn parse(text: &str, default_date: Option<&str>) -> Result<(Vec<Row>, Vec<In
         let date_text = cell(date_at).unwrap_or_default();
         let platform = cell(platform_at);
         if description.is_empty() { invalid.push(bad("EMPTY_DESCRIPTION", None, None)); continue }
+        if crate::expense_input::has_control(&description) || notes.as_deref().is_some_and(crate::expense_input::has_control) {
+            invalid.push(bad("INVALID_TEXT", None, None));
+            continue;
+        }
         if len16(&description) > 200 { invalid.push(bad("DESCRIPTION_TOO_LONG", None, Some(200))); continue }
         if notes.as_deref().is_some_and(|x| len16(x) > 1000) { invalid.push(bad("NOTES_TOO_LONG", None, Some(1000))); continue }
         if amount_text.is_empty() { invalid.push(bad("EMPTY_AMOUNT", None, None)); continue }
         let amount = match parse_money(&amount_text) {
-            Some(a) if a > 0.0 => a,
+            Some(a) if a >= 0.01 => a,
             _ => { invalid.push(bad("INVALID_AMOUNT", Some(amount_text), None)); continue }
         };
         if crate::input::to_cents(amount) > 9_999_999_999 || amount.is_infinite() { invalid.push(bad("AMOUNT_TOO_HIGH", Some(amount_text), None)); continue }
+        if !crate::input::is_cents(amount) { invalid.push(bad("INVALID_AMOUNT", Some(amount_text), None)); continue }
         let date = if date_text.is_empty() {
             today.clone()
         } else {
@@ -212,6 +217,13 @@ mod tests {
         assert_eq!(parse_money("1,234.56"), Some(1234.56));
         assert_eq!(parse_money("26.123"), Some(26123.0));
         assert_eq!(parse_money("abc"), None);
+    }
+
+    #[test]
+    fn rows_follow_the_form_rules() {
+        let (rows, invalid) = parse("description,amount\nok,1.50\ntiny,1e-5\nthree,1005e-3\nnul\u{0},2\nhuge,1e400\n", Some("2026-01-01")).ok().unwrap();
+        assert_eq!(rows.iter().map(|r| r.description.as_str()).collect::<Vec<_>>(), ["ok"]);
+        assert_eq!(invalid.iter().map(|r| r.code).collect::<Vec<_>>(), ["INVALID_AMOUNT", "INVALID_AMOUNT", "INVALID_TEXT", "AMOUNT_TOO_HIGH"]);
     }
 
     #[test]
