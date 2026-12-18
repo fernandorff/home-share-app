@@ -114,12 +114,20 @@ export default function HousePage() {
     setCreating(true);
     try {
       await api.post("/api/groups", { name });
-      await refresh();
-      setNewName("");
-      setCreateOpen(false);
-      toast(t("houseCreated"), "success");
     } catch (err) {
       toast(apiErr(err, t("createError")), "error");
+      setCreating(false);
+      return;
+    }
+    // The house exists now: close the modal even if the refresh fails, so a retry can't create a duplicate.
+    setNewName("");
+    setCreateOpen(false);
+    toast(t("houseCreated"), "success");
+    try {
+      // The server made the new house active; a failed refresh means the screen did not switch to it.
+      await refresh();
+    } catch (err) {
+      toast(apiErr(err, t("switchError")), "error");
     } finally {
       setCreating(false);
     }

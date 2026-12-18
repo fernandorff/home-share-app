@@ -87,6 +87,7 @@ export default function ShoppingPage() {
   // Reload whenever the active house changes (and on mount); reqId drops stale responses.
   useEffect(() => {
     setLoading(true);
+    setItems([]); // a failed load must not leave the previous house's list on screen
     void load();
   }, [activeGroup?.id, load]);
 
@@ -428,8 +429,10 @@ function ItemRow({
         type="button"
         onClick={onToggle}
         disabled={busy}
-        aria-pressed={item.isPurchased}
-        aria-label={item.isPurchased ? t("markNotPurchased") : t("markPurchased")}
+        // A checkbox named after the item: the state is aria-checked, so the name no longer flips (a11y audit).
+        role="checkbox"
+        aria-checked={item.isPurchased}
+        aria-label={t("purchasedItem", { name: item.name })}
         className={cn(
           // -m-4 cancels the p-4 for layout purposes, so the glyph stays visually put while the
           // actual hit area grows to ~44x44+ (D8/BL-21 — was 29x16px).

@@ -281,9 +281,11 @@ function ExpenseHistory({ expense }: { expense: Expense }) {
                               R3-27: the label's colon comes from the locale (fr "Répartition :"). */}
                           <span>{tc("labelColon", { label: fieldLabel(c.field) })}</span>
                           <span className="min-w-0">
+                            {/* sr-only words: the strike-through and the arrow are not read (a11y audit 2026-12-18). */}
+                            <span className="sr-only">{tc("valueBefore")} </span>
                             <span className="line-through opacity-70">{renderValue(c.field, c.from, true)}</span>{" "}
                             <span className="inline-block max-w-full break-words align-top">
-                              <span aria-hidden>→</span>{"\u00a0"}
+                              <span aria-hidden>→</span><span className="sr-only">{tc("valueAfter")}</span>{"\u00a0"}
                               <span className="text-ink-soft">{renderValue(c.field, c.to)}</span>
                             </span>
                           </span>

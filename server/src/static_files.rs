@@ -74,6 +74,8 @@ fn trailing_slash_target(path: &str, query: Option<&str>) -> Option<String> {
     if trimmed.len() == path.len() || trimmed.is_empty() {
         return None;
     }
+    // One leading slash only: `//host` or `/\host` in Location is an open redirect to that host.
+    let trimmed = format!("/{}", trimmed.trim_start_matches(['/', '\\']));
     Some(match query {
         Some(q) => format!("{trimmed}?{q}"),
         None => trimmed.to_string(),
@@ -266,6 +268,9 @@ mod tests {
         assert_eq!(trailing_slash_target("/settings/account/", None).as_deref(), Some("/settings/account"));
         assert_eq!(trailing_slash_target("/", None), None);
         assert_eq!(trailing_slash_target("/expenses", None), None);
+        // `//host/` must not become `Location: //host`, which browsers read as another site.
+        assert_eq!(trailing_slash_target("//evil.example/", None).as_deref(), Some("/evil.example"));
+        assert_eq!(trailing_slash_target("/\\evil.example/", Some("a=1")).as_deref(), Some("/evil.example?a=1"));
     }
 
     #[test]

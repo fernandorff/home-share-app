@@ -107,6 +107,18 @@ pub async fn import(State(state): State<AppState>, house: ActiveHouse, request: 
     };
     let default_date = super::expense_more::local_day(up.default_date.as_deref());
     let (rows, invalid) = csv::parse(&text, default_date.as_deref())?;
+    // A row's own platform must be a system default or one of this house's, like check_tags on the expense routes.
+    let house_platforms: Vec<String> = if rows.iter().all(|r| r.platform.is_none()) {
+        Vec::new()
+    } else {
+        db.query(r#"SELECT "name" FROM "Platform" WHERE "groupId" = $1"#, &[&house.group_id])
+            .await
+            .map_err(|e| fail(&e))?
+            .iter()
+            .map(|r| r.get(0))
+            .collect()
+    };
+    let (rows, invalid) = csv::check_platforms(rows, invalid, &house_platforms);
     if rows.is_empty() {
         let detail = if invalid.is_empty() {
             String::new()
@@ -117,13 +129,14 @@ pub async fn import(State(state): State<AppState>, house: ActiveHouse, request: 
     }
 
     let split_equally = crate::input::truthy(&up.split_equally);
-    let platforms: Vec<String> = up.platform.iter().cloned().collect();
     let actor = Some(house.session.user_id as i32);
     let tx = db.transaction().await.map_err(|e| fail(&e))?;
     let mut expense_data = Vec::with_capacity(rows.len());
     let mut participant_data = Vec::new();
     for row in &rows {
         let public_id = uuid::Uuid::now_v7().to_string();
+        // The row's own platform wins; the upload's dropdown value is the fallback.
+        let platforms: Vec<String> = row.platform.clone().or_else(|| up.platform.clone()).into_iter().collect();
         let date = format!("{}T12:00:00", row.date);
         let amount = js_number(row.amount);
         let id: i32 = tx

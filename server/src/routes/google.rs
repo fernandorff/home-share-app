@@ -142,7 +142,7 @@ async fn row(db: &impl GenericClient, id: i32) -> Result<Value, tokio_postgres::
 async fn unique_username(db: &impl GenericClient, email: Option<&str>, fallback: &str) -> Result<String, tokio_postgres::Error> {
     let local = email.map_or(fallback, |e| e.split('@').next().unwrap_or("")).to_lowercase();
     let mut base: String = local.chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._-".contains(*c)).take(24).collect();
-    if base.len() < 3 {
+    if base.len() < 3 || base.starts_with(super::account::DELETED_PREFIX) {
         base = format!("user{base}");
     }
     base.truncate(24);

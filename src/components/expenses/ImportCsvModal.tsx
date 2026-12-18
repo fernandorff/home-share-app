@@ -40,7 +40,7 @@ function truncateMiddle(name: string, maxLen: number): string {
 // the modal gave no hint of the required shape, so a mismatched CSV just 400'd).
 const CSV_TEMPLATE =
   "description,amount,date,platform,notes\n" +
-  'Grocery run,89.90,15/03/2026,Mercado Livre,"Weekly groceries"\n';
+  'Grocery run,89.90,15/03/2026,mercadolivre,"Weekly groceries"\n';
 const CSV_TEMPLATE_HREF = `data:text/csv;charset=utf-8,${encodeURIComponent(CSV_TEMPLATE)}`;
 
 export function ImportCsvModal({
@@ -77,7 +77,11 @@ export function ImportCsvModal({
   // rows sat below the fold of the sheet while the toast faded away.
   useEffect(() => {
     if (formError) fileErrorRef.current?.scrollIntoView({ block: "nearest" });
-    else if (result) resultRef.current?.scrollIntoView({ block: "start" });
+    else if (result) {
+      resultRef.current?.scrollIntoView({ block: "start" });
+      // The focused Import button disables itself; move focus to the outcome so it is read and not lost.
+      resultRef.current?.focus({ preventScroll: true });
+    }
   }, [result, formError]);
 
   // Reset state each time the modal opens; default payer = current user.
@@ -274,7 +278,7 @@ export function ImportCsvModal({
         </label>
 
         {result && (
-          <div ref={resultRef} className="flex flex-col gap-3">
+          <div ref={resultRef} tabIndex={-1} role="region" aria-label={t("importResult")} className="flex flex-col gap-3 outline-none">
             <ReceiptDivider />
             <div className="flex items-center justify-between text-sm">
               <span className="label-mono">{t("imported")}</span>

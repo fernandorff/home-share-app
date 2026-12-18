@@ -33,9 +33,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -53,10 +53,10 @@ jobs:
       - run: npm run test
       - run: npm run build
 
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (no release tags)
         with:
           toolchain: "1.90" # same as the Dockerfile
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
       # Unit tests plus the tenant-isolation suite (spec 014) in one run, on a throwaway `homeshare_test` database of
@@ -76,7 +76,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # The queue above runs deploys one at a time, not in commit order: an older run whose checks finished late
       # must not put its commit back over a newer one. Only the commit still at the tip of main deploys.
@@ -87,7 +87,7 @@ jobs:
           else echo "latest=false" >> "$GITHUB_OUTPUT"; echo "main moved on to $tip; that run deploys it."; fi
 
       - if: steps.tip.outputs.latest == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -102,7 +102,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
       - if: steps.tip.outputs.latest == 'true'
-        uses: superfly/flyctl-actions/setup-flyctl@master
+        uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master 2026-12-07 (release 1.5 is from 2024, node20)
       - if: steps.tip.outputs.latest == 'true'
         run: >-
           flyctl deploy --remote-only
