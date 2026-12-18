@@ -49,8 +49,13 @@ fn client_ip(headers: &HeaderMap) -> Option<String> {
     get("x-forwarded-for").and_then(|f| f.split(',').map(str::trim).filter(|p| !p.is_empty()).last()).map(str::to_string)
 }
 
+/// Account deletion renames the row to this prefix plus its id; nobody may take such a name first.
+pub const DELETED_PREFIX: &str = "deleted_user_";
+
 fn valid_username(u: &str) -> bool {
-    (3..=30).contains(&u.len()) && u.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+    (3..=30).contains(&u.len())
+        && u.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+        && !u.starts_with(DELETED_PREFIX)
 }
 
 const USERNAME_RULE: &str = "Username must be 3-30 characters (lowercase letters, numbers, dot, hyphen or underscore)";
@@ -425,10 +430,17 @@ pub async fn delete_me(State(state): State<AppState>, Session(session): Session,
     if let Some(e) = current_password_error(&user, current) {
         return Err(e);
     }
-    if !last_admin_houses(&db, me).await.map_err(|e| fail(&e))?.is_empty() {
+    let tx = db.transaction().await.map_err(|e| fail(&e))?;
+    // Same lock as groups::remove_member (house rows, in id order), so the last-admin check cannot race a leave.
+    tx.execute(
+        r#"SELECT 1 FROM "Group" WHERE "id" IN (SELECT "groupId" FROM "GroupMember" WHERE "userId" = $1 AND "leftAt" IS NULL) ORDER BY "id" FOR UPDATE"#,
+        &[&me],
+    )
+    .await
+    .map_err(|e| fail(&e))?;
+    if !last_admin_houses(&tx, me).await.map_err(|e| fail(&e))?.is_empty() {
         return Err(bad(StatusCode::CONFLICT, "This house would be left without an admin — promote another member first", "LAST_ADMIN"));
     }
-    let tx = db.transaction().await.map_err(|e| fail(&e))?;
     let left_at: String = tx.query_one(&format!("SELECT to_char(date_trunc('milliseconds', now() AT TIME ZONE 'UTC'), {ISO})"), &[]).await.map_err(|e| fail(&e))?.get(0);
     let left = tx
         .execute(r#"UPDATE "GroupMember" SET "leftAt" = $2::text::timestamp WHERE "userId" = $1 AND "leftAt" IS NULL"#, &[&me, &left_at.trim_end_matches('Z')])
@@ -447,7 +459,7 @@ pub async fn delete_me(State(state): State<AppState>, Session(session): Session,
         r#"UPDATE "User" SET "name" = 'Deleted user', "username" = $2, "email" = NULL, "emailVerified" = false, "password" = NULL, "googleId" = NULL,
                "deletedAt" = $3::text::timestamp, "sessionVersion" = "sessionVersion" + 1, "updatedAt" = now() AT TIME ZONE 'UTC'
            WHERE "id" = $1"#,
-        &[&me, &format!("deleted_user_{me}"), &left_at.trim_end_matches('Z')],
+        &[&me, &format!("{DELETED_PREFIX}{me}"), &left_at.trim_end_matches('Z')],
     )
     .await
     .map_err(|e| fail(&e))?;
@@ -465,6 +477,7 @@ mod tests {
     #[test]
     fn rules() {
         assert!(valid_username("ana.b-1_") && !valid_username("An") && !valid_username("ana b"));
+        assert!(!valid_username("deleted_user_5"), "reserved for deleted accounts");
         assert_eq!(password_problem("abc").map(|p| p.1), Some("INVALID_PASSWORD"));
         assert_eq!(password_problem("Senha123").map(|p| p.1), Some("PASSWORD_TOO_COMMON"));
         assert_eq!(password_problem("abcdefgh").map(|p| p.1), Some("PASSWORD_NO_COMPLEXITY"));

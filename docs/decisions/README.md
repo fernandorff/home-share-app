@@ -32,3 +32,4 @@ Conventions:
 - [0013 — Sliding 30-day session; "Log out" signs out this device only](0013-sliding-session-per-device-logout.md)
 - [0014 — Rust/Axum on Fly is the only app; one branch, and a merge to it deploys](0014-rust-only-repo-single-branch-ci-deploy.md)
 - [0015 — Host: one always-on Fly machine in São Paulo, Neon in São Paulo, Cloudflare proxy in front](0015-hosting-fly-gru-neon-sao-paulo-cloudflare.md)
+- [0016 — Deleting a payment follows the expense rule: who recorded it, who paid it, or a house admin](0016-payment-delete-same-rule-as-expenses.md)

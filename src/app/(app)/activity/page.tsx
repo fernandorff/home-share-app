@@ -125,6 +125,7 @@ function SummaryFeed({ groupKey }: { groupKey: number | undefined }) {
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setData(null); // a failed load must not leave the previous house's feed on screen
     (async () => {
       try {
         const res = await api.get<ActivityResponse>("/api/activity");
@@ -203,6 +204,14 @@ function SummaryFeed({ groupKey }: { groupKey: number | undefined }) {
     return (
       <Card className="overflow-hidden">
         <SkeletonRows rows={8} inset />
+      </Card>
+    );
+  }
+  // Loaded with no data = the load failed: say so instead of "nothing here yet".
+  if (!data) {
+    return (
+      <Card>
+        <EmptyState title={t("loadError")} icon="↻" />
       </Card>
     );
   }
@@ -352,6 +361,8 @@ function DetailedFeed({ groupKey }: { groupKey: number | undefined }) {
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setRevisions(null);
+    setHasMore(false);
     (async () => {
       try {
         const qs = filter ? `?entityType=${filter}` : "";
@@ -462,7 +473,11 @@ function DetailedFeed({ groupKey }: { groupKey: number | undefined }) {
         <Card className="overflow-hidden">
           <SkeletonRows rows={8} inset />
         </Card>
-      ) : !revisions || revisions.length === 0 ? (
+      ) : !revisions ? (
+        <Card>
+          <EmptyState title={t("loadError")} icon="↻" />
+        </Card>
+      ) : revisions.length === 0 ? (
         <Card>
           <EmptyState title={t("detailedEmpty")} hint={t("detailedEmptyHint")} icon="≡" />
         </Card>

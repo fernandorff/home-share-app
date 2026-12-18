@@ -87,6 +87,7 @@ export default function ShoppingPage() {
   // Reload whenever the active house changes (and on mount); reqId drops stale responses.
   useEffect(() => {
     setLoading(true);
+    setItems([]); // a failed load must not leave the previous house's list on screen
     void load();
   }, [activeGroup?.id, load]);
 

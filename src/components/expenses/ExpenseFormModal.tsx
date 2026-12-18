@@ -98,6 +98,12 @@ export function ExpenseFormModal({
   const [createdCategories, setCreatedCategories] = useState<Category[]>([]);
   const [createdPlatforms, setCreatedPlatforms] = useState<Platform[]>([]);
   const [createdPayments, setCreatedPayments] = useState<PaymentMethod[]>([]);
+  // Tags created here belong to the house they were created in: drop them when the active house changes.
+  useEffect(() => {
+    setCreatedCategories([]);
+    setCreatedPlatforms([]);
+    setCreatedPayments([]);
+  }, [activeGroup?.id]);
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [amountMasked, setAmountMasked] = useState("");

@@ -147,6 +147,7 @@ export interface Payment {
   amount: string;
   note: string | null;
   date: string;
+  createdById: number | null;
 }
 
 export interface CategorySpend {

@@ -10,6 +10,7 @@ pub const MAX_LINES: usize = 1000;
 pub const MAX_BYTES: usize = 1024 * 1024;
 
 pub struct Row {
+    pub line: usize,
     pub description: String,
     pub notes: Option<String>,
     pub amount: f64,
@@ -66,9 +67,11 @@ fn ends_with_decimal(s: &str, mark: char) -> bool {
 /// parseMoneyValue: "R$ 1.234,56", "26,00", "1,234.56", "26.00".
 pub fn parse_money(raw: &str) -> Option<f64> {
     let clean: String = raw.replacen("R$", "", 1).chars().filter(|c| !c.is_whitespace()).collect();
-    let amount = if ends_with_decimal(&clean, ',') {
+    // A trailing currency or unit ("10,50€", "10.50 USD") goes like the leading "R$"; left on, its decimals read as whole units.
+    let clean = clean.trim_end_matches(|c: char| !c.is_ascii_digit());
+    let amount = if ends_with_decimal(clean, ',') {
         parse_float(&clean.replace('.', "").replacen(',', ".", 1))
-    } else if ends_with_decimal(&clean, '.') {
+    } else if ends_with_decimal(clean, '.') {
         parse_float(&clean.replace(',', ""))
     } else {
         parse_float(&clean.replace([',', '.'], ""))
@@ -92,12 +95,54 @@ pub fn parse_date(s: &str) -> Option<String> {
     Some(format!("{y}-{m:0>2}-{d:0>2}"))
 }
 
+/// RFC 4180 quoting: a quote opens a quoted field only at the field's start (blanks before it allowed);
+/// inside, "" is a literal quote and a lone quote closes it; a quote in the middle of an unquoted field is literal.
+struct Quotes { quoted: bool, closed: bool, blank: bool }
+
+impl Quotes {
+    fn new() -> Self { Quotes { quoted: false, closed: false, blank: true } }
+
+    /// Feeds one char; true when it is a field or record break (separator or line break outside quotes).
+    fn is_break(&mut self, c: char, separator: char) -> bool {
+        let closed = std::mem::take(&mut self.closed);
+        if c == '"' {
+            if self.quoted { (self.quoted, self.closed) = (false, true) } else if closed || self.blank { self.quoted = true }
+            self.blank = false;
+            false
+        } else if !self.quoted && (c == separator || c == '\n') {
+            self.blank = true;
+            true
+        } else {
+            self.blank &= c.is_whitespace();
+            false
+        }
+    }
+}
+
+/// Records split on line breaks outside quotes, so a quoted note may span lines; each keeps its 1-based start line.
+fn records(text: &str, separator: char) -> Vec<(usize, &str)> {
+    let mut out = Vec::new();
+    let (mut start, mut start_line, mut line, mut quotes) = (0, 1, 1, Quotes::new());
+    for (i, c) in text.char_indices() {
+        let at_break = quotes.is_break(c, separator);
+        if c == '\n' {
+            line += 1;
+            if at_break {
+                out.push((start_line, &text[start..i]));
+                (start, start_line) = (i + 1, line);
+            }
+        }
+    }
+    out.push((start_line, &text[start..]));
+    out
+}
+
 fn split_line(line: &str, separator: char) -> Vec<String> {
     let mut values = Vec::new();
     let mut current = String::new();
-    let mut quoted = false;
+    let mut quotes = Quotes::new();
     for c in line.chars() {
-        if c == '"' { quoted = !quoted } else if c == separator && !quoted { values.push(std::mem::take(&mut current)) } else { current.push(c) }
+        if quotes.is_break(c, separator) { values.push(std::mem::take(&mut current)) } else if c != '"' { current.push(c) }
     }
     values.push(current);
     values
@@ -135,15 +180,16 @@ pub fn parse(text: &str, default_date: Option<&str>) -> Result<(Vec<Row>, Vec<In
     if text.len() > MAX_BYTES {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "File too large (max. 1MB)", "CSV_TOO_LARGE"));
     }
-    let lines: Vec<&str> = js_trim(text).split('\n').collect();
+    let text = js_trim(text);
+    let separator = if text.split('\n').next().unwrap_or_default().contains(';') { ';' } else { ',' };
+    let lines = records(text, separator);
     if lines.len() < 2 {
         return Ok((Vec::new(), Vec::new()));
     }
     if lines.len() - 1 > MAX_LINES {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "CSV has too many lines (max. 1000)", "CSV_TOO_MANY_LINES"));
     }
-    let separator = if lines[0].contains(';') { ';' } else { ',' };
-    let headers: Vec<String> = lines[0].split(separator).map(|h| js_trim(h).to_lowercase().replace('"', "")).collect();
+    let headers: Vec<String> = lines[0].1.split(separator).map(|h| js_trim(h).to_lowercase().replace('"', "")).collect();
     let find = |names: &[&str]| headers.iter().position(|h| names.contains(&h.as_str()));
     let description_at = find(&["descricao", "descrição", "description"]);
     let notes_at = find(&["observacao", "observação", "obs", "notes"]);
@@ -157,12 +203,11 @@ pub fn parse(text: &str, default_date: Option<&str>) -> Result<(Vec<Row>, Vec<In
 
     let mut rows = Vec::new();
     let mut invalid = Vec::new();
-    for (i, raw) in lines.iter().enumerate().skip(1) {
+    for &(n, raw) in lines.iter().skip(1) {
         let line = js_trim(raw);
         if line.is_empty() { continue }
         let values = split_line(line, separator);
         let cell = |at: Option<usize>| at.and_then(|a| values.get(a)).map(|v| js_trim(&v.replace('"', "")).to_string());
-        let n = i + 1;
         let bad = |code, value: Option<String>, max| InvalidRow { line: n, code, value, max };
         let description = cell(Some(description_at)).unwrap_or_default();
         let notes = cell(notes_at);
@@ -191,9 +236,17 @@ pub fn parse(text: &str, default_date: Option<&str>) -> Result<(Vec<Row>, Vec<In
                 None => { invalid.push(bad("INVALID_DATE", Some(date_text), None)); continue }
             }
         };
-        rows.push(Row { description, notes: notes.filter(|x| !x.is_empty()), amount, date, platform: platform.filter(|x| !x.is_empty()) });
+        rows.push(Row { line: n, description, notes: notes.filter(|x| !x.is_empty()), amount, date, platform: platform.filter(|x| !x.is_empty()) });
     }
     Ok((rows, invalid))
+}
+
+/// Rows whose own platform `known` rejects move to the invalid rows, which stay in line order.
+pub fn check_platforms(rows: Vec<Row>, mut invalid: Vec<InvalidRow>, known: impl Fn(&str) -> bool) -> (Vec<Row>, Vec<InvalidRow>) {
+    let (rows, bad): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|r| r.platform.as_deref().is_none_or(&known));
+    invalid.extend(bad.into_iter().map(|r| InvalidRow { line: r.line, code: "INVALID_PLATFORM", value: r.platform, max: None }));
+    invalid.sort_by_key(|r| r.line);
+    (rows, invalid)
 }
 
 #[cfg(test)]
@@ -224,6 +277,43 @@ mod tests {
         let (rows, invalid) = parse("description,amount\nok,1.50\ntiny,1e-5\nthree,1005e-3\nnul\u{0},2\nhuge,1e400\n", Some("2026-01-01")).ok().unwrap();
         assert_eq!(rows.iter().map(|r| r.description.as_str()).collect::<Vec<_>>(), ["ok"]);
         assert_eq!(invalid.iter().map(|r| r.code).collect::<Vec<_>>(), ["INVALID_AMOUNT", "INVALID_AMOUNT", "INVALID_TEXT", "AMOUNT_TOO_HIGH"]);
+    }
+
+    #[test]
+    fn money_with_a_trailing_unit_is_not_multiplied() {
+        assert_eq!(parse_money("10,50€"), Some(10.5));
+        assert_eq!(parse_money("10.50 USD"), Some(10.5));
+        assert_eq!(parse_money("R$ 1.234,56 BRL"), Some(1234.56));
+    }
+
+    #[test]
+    fn quoted_fields_keep_line_breaks() {
+        // The export's shape: header with Notes, a note with a line break, then a bad row whose line is still right.
+        let text = "Date,Description,Notes,Amount\n18/12/2026,Market,\"line one\nline two\",10.50\n19/12/2026,Bus,,abc\n";
+        let (rows, invalid) = parse(text, Some("2026-01-01")).ok().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].notes.as_deref(), Some("line one\nline two"));
+        assert_eq!(rows[0].amount, 10.5);
+        assert_eq!(invalid.iter().map(|r| (r.line, r.code)).collect::<Vec<_>>(), [(4, "INVALID_AMOUNT")]);
+    }
+
+    #[test]
+    fn a_quote_inside_an_unquoted_field_is_literal() {
+        // RFC 4180: only a quote at a field's start opens a quoted field; inside one, "" is a literal quote.
+        let text = "description,amount,notes\nTV 50\",10,\nLamp,20,\"say \"\"hi\"\", ok\"\nMug,5,\n";
+        let (rows, invalid) = parse(text, Some("2026-01-01")).ok().unwrap();
+        assert!(invalid.is_empty());
+        assert_eq!(rows.iter().map(|r| (r.line, r.description.as_str(), r.amount)).collect::<Vec<_>>(), [(2, "TV 50", 10.0), (3, "Lamp", 20.0), (4, "Mug", 5.0)]);
+        assert_eq!(rows[1].notes.as_deref(), Some("say hi, ok"));
+    }
+
+    #[test]
+    fn unknown_row_platforms_become_invalid_rows() {
+        let text = "description,amount,platform\nbook,10,amazon\nlamp,20,Ghost Shop\nmug,5,\nsofa,30,House Shop\n";
+        let (rows, invalid) = parse(text, Some("2026-01-01")).ok().unwrap();
+        let (rows, invalid) = check_platforms(rows, invalid, |p| ["amazon", "House Shop"].contains(&p));
+        assert_eq!(rows.iter().map(|r| (r.description.as_str(), r.platform.as_deref())).collect::<Vec<_>>(), [("book", Some("amazon")), ("mug", None), ("sofa", Some("House Shop"))]);
+        assert_eq!(invalid.iter().map(|r| (r.line, r.code, r.value.as_deref())).collect::<Vec<_>>(), [(3, "INVALID_PLATFORM", Some("Ghost Shop"))]);
     }
 
     #[test]

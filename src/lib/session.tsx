@@ -9,13 +9,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { Me, MeGroup, Member } from "@/lib/types";
 import { setObservedHouse, setObservedUser } from "@/lib/observability/context";
 
 interface SessionValue {
   me: Me | null;
   loading: boolean;
+  /** The startup /api/auth/me failed for a reason other than a 401 (which redirects to login). */
+  loadError: boolean;
   activeGroup: MeGroup | null;
   members: Member[];
   membersLoading: boolean;
@@ -29,6 +31,7 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
 
@@ -55,8 +58,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         await refresh();
-      } catch {
+      } catch (e) {
         // 401 already redirects to /auth/login inside the api wrapper
+        if (!(e instanceof ApiError && e.status === 401)) setLoadError(true);
       } finally {
         setLoading(false);
       }
@@ -102,6 +106,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     () => ({
       me,
       loading,
+      loadError,
       activeGroup,
       members,
       membersLoading,
@@ -109,7 +114,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       refreshMembers,
       switchGroup,
     }),
-    [me, loading, activeGroup, members, membersLoading, refresh, refreshMembers, switchGroup]
+    [me, loading, loadError, activeGroup, members, membersLoading, refresh, refreshMembers, switchGroup]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

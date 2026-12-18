@@ -12,7 +12,9 @@
     "or": "o",
     "copy": "Copiar",
     "language": "Idioma",
-    "labelColon": "{label}:"
+    "labelColon": "{label}:",
+    "sessionLoadError": "No se pudo cargar tu cuenta",
+    "retry": "Reintentar"
   },
   "Nav": {
     "expenses": "Gastos",
@@ -768,6 +770,7 @@
     "CURRENT_PASSWORD_INVALID": "La contraseña actual es incorrecta",
     "REAUTH_REQUIRED": "Inicia sesión de nuevo para continuar",
     "NOT_EXPENSE_OWNER": "Solo quien pagó el gasto (o el admin de la casa) puede hacer esto",
+    "NOT_SETTLEMENT_OWNER": "Solo quien registró o hizo el pago (o el admin de la casa) puede borrarlo",
     "STALE_EXPENSE": "Este gasto fue modificado por otra persona — carga la versión más reciente para continuar",
     "STALE_GROUP": "Cambiaste de casa en otra pestaña — recarga la página e inténtalo de nuevo",
     "LAST_ADMIN": "Esta casa necesita al menos un admin — asciende a otra persona antes",
@@ -809,6 +812,7 @@
     "INVALID_TEXT": "La línea tiene caracteres de control no válidos",
     "AMOUNT_TOO_HIGH": "Importe demasiado alto (máx. 99.999.999,99): “{value}”",
     "INVALID_DATE": "Fecha inválida: “{value}”",
+    "INVALID_PLATFORM": "Plataforma desconocida: “{value}”",
     "CSV_MISSING_COLUMNS": "El archivo debe tener las columnas “description” y “amount”",
     "CSV_EMPTY": "El archivo está vacío",
     "CSV_NO_VALID_ROWS": "No se encontró ninguna fila válida — revisa las descripciones, los importes y las fechas",

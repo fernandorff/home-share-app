@@ -132,3 +132,27 @@ async fn amounts_that_round_to_zero_are_refused() {
     let rule = json!({ "description": "x", "amount": 1e-10, "payerId": alice.id, "dayOfMonth": 5 });
     alice.send("POST", "/api/recurring-expenses", rule).await.refused(400, "AMOUNT_INVALID");
 }
+
+/// A payment is deleted only by who recorded it, who paid it, or a house admin (the same rule as expenses).
+#[tokio::test]
+async fn only_the_recorder_payer_or_admin_deletes_a_payment() {
+    let fx = two_houses().await;
+    let (alice, bea) = (fx.alice.in_house(fx.a.id), fx.bea.in_house(fx.a.id));
+    let record = |who: &User, from: i32, to: i32| {
+        let who = who.clone();
+        async move {
+            let res = who.send("POST", "/api/settlements", json!({ "fromUserId": from, "toUserId": to, "amount": 5 })).await.is(201);
+            format!("/api/settlements/{}", res.body["settlement"]["publicId"].as_str().unwrap())
+        }
+    };
+    // Bea (not an admin) is only the recipient of what Alice recorded and paid: refused.
+    let path = record(&alice, alice.id, bea.id).await;
+    bea.send("DELETE", &path, Value::Null).await.refused(403, "NOT_SETTLEMENT_OWNER");
+    alice.send("DELETE", &path, Value::Null).await.is(200);
+    // Bea recorded it (Alice paid): allowed without being an admin.
+    let path = record(&bea, alice.id, bea.id).await;
+    bea.send("DELETE", &path, Value::Null).await.is(200);
+    // Bea paid it (Alice recorded it): allowed too.
+    let path = record(&alice, bea.id, alice.id).await;
+    bea.send("DELETE", &path, Value::Null).await.is(200);
+}

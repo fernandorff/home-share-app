@@ -40,7 +40,7 @@ function truncateMiddle(name: string, maxLen: number): string {
 // the modal gave no hint of the required shape, so a mismatched CSV just 400'd).
 const CSV_TEMPLATE =
   "description,amount,date,platform,notes\n" +
-  'Grocery run,89.90,15/03/2026,Mercado Livre,"Weekly groceries"\n';
+  'Grocery run,89.90,15/03/2026,mercadolivre,"Weekly groceries"\n';
 const CSV_TEMPLATE_HREF = `data:text/csv;charset=utf-8,${encodeURIComponent(CSV_TEMPLATE)}`;
 
 export function ImportCsvModal({

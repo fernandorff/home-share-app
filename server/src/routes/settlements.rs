@@ -203,6 +203,10 @@ pub async fn delete(State(state): State<AppState>, house: ActiveHouse, Path(publ
         return Err(ApiError::plain(StatusCode::NOT_FOUND, "Payment not found in this house"));
     };
     let actor = house.session.user_id as i32;
+    // Like expenses (payer or admin), plus whoever recorded it, so a mistaken record can be undone by its author.
+    if !house.is_admin && settlement.created_by != Some(actor) && settlement.from.0 != actor {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only who recorded or made the payment (or a house admin) can delete it", "NOT_SETTLEMENT_OWNER"));
+    }
     let tx = db.transaction().await.map_err(|e| fail(&e))?;
     tx.execute(r#"DELETE FROM "Settlement" WHERE "id" = $1"#, &[&settlement.id]).await.map_err(|e| fail(&e))?;
     let revision = Revision {

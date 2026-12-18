@@ -10,6 +10,8 @@ import { MemberDot } from "@/components/ui/Member";
 import { cn } from "@/components/ui/cn";
 import { useSession } from "@/lib/session";
 import { logout } from "@/lib/logout";
+import { useToast } from "@/components/ui/Toast";
+import { useApiError } from "@/lib/api-errors";
 
 type DrawerPanel = "main" | "houses";
 
@@ -18,6 +20,9 @@ export function MobileNavDrawer({ isActive }: { isActive: (href: string) => bool
   const router = useRouter();
   const t = useTranslations("Nav");
   const tc = useTranslations("Common");
+  const th = useTranslations("Household");
+  const toast = useToast();
+  const apiErr = useApiError();
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<DrawerPanel>("main");
   const [switchingGroupId, setSwitchingGroupId] = useState<number | null>(null);
@@ -45,6 +50,8 @@ export function MobileNavDrawer({ isActive }: { isActive: (href: string) => bool
     try {
       await switchGroup(groupId);
       setPanel("main");
+    } catch (err) {
+      toast(apiErr(err, th("switchError")), "error");
     } finally {
       setSwitchingGroupId(null);
     }

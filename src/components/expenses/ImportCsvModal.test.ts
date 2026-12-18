@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_PLATFORMS } from "@/lib/platforms";
 
 // The modal needs session/toast/intl providers and a client-side submit to reach its error and result states,
 // and there is no DOM environment here — pin the R3-12 wiring on the source, as text-floor.test.ts does.
@@ -43,5 +44,14 @@ describe("ImportCsvModal outcome placement (R3-12)", () => {
     expect(source).toContain("fileErrorRef.current?.scrollIntoView");
     expect(source).toContain("resultRef.current?.scrollIntoView");
     expect(source).toContain("<div ref={resultRef}");
+  });
+});
+
+describe("ImportCsvModal template", () => {
+  it("uses a platform the import accepts (a system key, not its display name)", () => {
+    // The sample row is "description,amount,date,platform,notes"; the import rejects display names like "Mercado Livre".
+    const sample = source.match(/CSV_TEMPLATE =[\s\S]*?\+\s*'([^']*)\\n'/)?.[1];
+    expect(sample).toBeDefined();
+    expect(DEFAULT_PLATFORMS as readonly string[]).toContain(sample!.split(",")[3]);
   });
 });
