@@ -3,7 +3,7 @@
 // non-English user never sees English first.
 import "@/app/globals.css";
 import "./fonts.css";
-import { StrictMode, useEffect } from "react";
+import { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Outlet, RouterProvider, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
@@ -33,7 +33,13 @@ document.documentElement.lang = locale;
 // `router.replace(...)` query updates (activity, house param) keep their place.
 function ScrollToTop() {
   const { pathname } = useLocation();
+  const first = useRef(true);
   useEffect(scrollToTop, [pathname]);
+  // A screen reader hears nothing when the page changes: move focus to the new page's heading (not on first load).
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true }));
+  }, [pathname]);
   return <Outlet />;
 }
 

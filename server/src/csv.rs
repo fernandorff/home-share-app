@@ -133,7 +133,13 @@ fn records(text: &str, separator: char) -> Vec<(usize, &str)> {
             }
         }
     }
-    out.push((start_line, &text[start..]));
+    let tail = &text[start..];
+    if quotes.quoted {
+        // An unclosed quote: read the rest one physical line per row, so it cannot swallow the file.
+        out.extend(tail.split('\n').enumerate().map(|(k, l)| (start_line + k, l)));
+    } else {
+        out.push((start_line, tail));
+    }
     out
 }
 
@@ -142,7 +148,13 @@ fn split_line(line: &str, separator: char) -> Vec<String> {
     let mut current = String::new();
     let mut quotes = Quotes::new();
     for c in line.chars() {
-        if quotes.is_break(c, separator) { values.push(std::mem::take(&mut current)) } else if c != '"' { current.push(c) }
+        let (was_quoted, was_closed) = (quotes.quoted, quotes.closed);
+        if quotes.is_break(c, separator) {
+            values.push(std::mem::take(&mut current));
+        } else if c != '"' || (!was_quoted && (was_closed || !quotes.quoted)) {
+            // Keep a quote that is data: the second of a "" pair, or one in the middle of an unquoted field.
+            current.push(c);
+        }
     }
     values.push(current);
     values
@@ -207,7 +219,7 @@ pub fn parse(text: &str, default_date: Option<&str>) -> Result<(Vec<Row>, Vec<In
         let line = js_trim(raw);
         if line.is_empty() { continue }
         let values = split_line(line, separator);
-        let cell = |at: Option<usize>| at.and_then(|a| values.get(a)).map(|v| js_trim(&v.replace('"', "")).to_string());
+        let cell = |at: Option<usize>| at.and_then(|a| values.get(a)).map(|v| js_trim(v).to_string());
         let bad = |code, value: Option<String>, max| InvalidRow { line: n, code, value, max };
         let description = cell(Some(description_at)).unwrap_or_default();
         let notes = cell(notes_at);
@@ -241,12 +253,54 @@ pub fn parse(text: &str, default_date: Option<&str>) -> Result<(Vec<Row>, Vec<In
     Ok((rows, invalid))
 }
 
-/// Rows whose own platform `known` rejects move to the invalid rows, which stay in line order.
-pub fn check_platforms(rows: Vec<Row>, mut invalid: Vec<InvalidRow>, known: impl Fn(&str) -> bool) -> (Vec<Row>, Vec<InvalidRow>) {
-    let (rows, bad): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|r| r.platform.as_deref().is_none_or(&known));
-    invalid.extend(bad.into_iter().map(|r| InvalidRow { line: r.line, code: "INVALID_PLATFORM", value: r.platform, max: None }));
+/// The names the screens show for each system platform (Expenses.platform in src/messages), so a CSV may use them.
+const PLATFORM_NAMES: [(&str, &[&str]); 4] = [
+    ("amazon", &[]),
+    ("mercadolivre", &["Mercado Livre", "Mercado Libre"]),
+    ("shopee", &[]),
+    ("loja_fisica", &["Loja física", "Physical store", "Tienda física", "Magasin physique"]),
+];
+
+/// Lowercase letters and digits only, accents folded: "Loja Física" and "loja_fisica" compare equal.
+fn fold(s: &str) -> String {
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .filter_map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => Some('a'),
+            'é' | 'è' | 'ê' | 'ë' => Some('e'),
+            'í' | 'ì' | 'î' | 'ï' => Some('i'),
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => Some('o'),
+            'ú' | 'ù' | 'û' | 'ü' => Some('u'),
+            'ç' => Some('c'),
+            c if c.is_alphanumeric() => Some(c),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A row's platform becomes the system key or the house platform it names (case, accents and spacing ignored);
+/// rows naming neither move to the invalid rows, which stay in line order.
+pub fn check_platforms(rows: Vec<Row>, mut invalid: Vec<InvalidRow>, house: &[String]) -> (Vec<Row>, Vec<InvalidRow>) {
+    let resolve = |p: &str| {
+        let f = fold(p);
+        PLATFORM_NAMES
+            .iter()
+            .find(|(key, names)| fold(key) == f || names.iter().any(|n| fold(n) == f))
+            .map(|(key, _)| key.to_string())
+            .or_else(|| house.iter().find(|h| fold(h) == f).cloned())
+    };
+    let mut kept = Vec::new();
+    for mut row in rows {
+        match row.platform.as_deref().map(|p| resolve(p).ok_or(())) {
+            Some(Err(())) => invalid.push(InvalidRow { line: row.line, code: "INVALID_PLATFORM", value: row.platform, max: None }),
+            resolved => {
+                row.platform = resolved.and_then(Result::ok);
+                kept.push(row);
+            }
+        }
+    }
     invalid.sort_by_key(|r| r.line);
-    (rows, invalid)
+    (kept, invalid)
 }
 
 #[cfg(test)]
@@ -303,16 +357,26 @@ mod tests {
         let text = "description,amount,notes\nTV 50\",10,\nLamp,20,\"say \"\"hi\"\", ok\"\nMug,5,\n";
         let (rows, invalid) = parse(text, Some("2026-01-01")).ok().unwrap();
         assert!(invalid.is_empty());
-        assert_eq!(rows.iter().map(|r| (r.line, r.description.as_str(), r.amount)).collect::<Vec<_>>(), [(2, "TV 50", 10.0), (3, "Lamp", 20.0), (4, "Mug", 5.0)]);
-        assert_eq!(rows[1].notes.as_deref(), Some("say hi, ok"));
+        assert_eq!(rows.iter().map(|r| (r.line, r.description.as_str(), r.amount)).collect::<Vec<_>>(), [(2, "TV 50\"", 10.0), (3, "Lamp", 20.0), (4, "Mug", 5.0)]);
+        assert_eq!(rows[1].notes.as_deref(), Some("say \"hi\", ok"));
+    }
+
+    #[test]
+    fn an_unclosed_quote_does_not_swallow_the_rest_of_the_file() {
+        let text = "description,amount\n\"Broken,10\nLamp,20\nMug,5\n";
+        let (rows, _) = parse(text, Some("2026-01-01")).ok().unwrap();
+        assert_eq!(rows.iter().map(|r| (r.line, r.description.as_str())).collect::<Vec<_>>(), [(3, "Lamp"), (4, "Mug")]);
     }
 
     #[test]
     fn unknown_row_platforms_become_invalid_rows() {
-        let text = "description,amount,platform\nbook,10,amazon\nlamp,20,Ghost Shop\nmug,5,\nsofa,30,House Shop\n";
+        let text = "description,amount,platform\nbook,10,amazon\nlamp,20,Ghost Shop\nmug,5,\nsofa,30,house shop\npan,8,Mercado Livre\ncup,3,Loja Fisica\n";
         let (rows, invalid) = parse(text, Some("2026-01-01")).ok().unwrap();
-        let (rows, invalid) = check_platforms(rows, invalid, |p| ["amazon", "House Shop"].contains(&p));
-        assert_eq!(rows.iter().map(|r| (r.description.as_str(), r.platform.as_deref())).collect::<Vec<_>>(), [("book", Some("amazon")), ("mug", None), ("sofa", Some("House Shop"))]);
+        let (rows, invalid) = check_platforms(rows, invalid, &["House Shop".to_string()]);
+        assert_eq!(
+            rows.iter().map(|r| (r.description.as_str(), r.platform.as_deref())).collect::<Vec<_>>(),
+            [("book", Some("amazon")), ("mug", None), ("sofa", Some("House Shop")), ("pan", Some("mercadolivre")), ("cup", Some("loja_fisica"))]
+        );
         assert_eq!(invalid.iter().map(|r| (r.line, r.code, r.value.as_deref())).collect::<Vec<_>>(), [(3, "INVALID_PLATFORM", Some("Ghost Shop"))]);
     }
 

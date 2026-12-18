@@ -1,6 +1,8 @@
 {
   "Common": {
     "cancel": "Cancel",
+    "valueBefore": "before:",
+    "valueAfter": "now:",
     "save": "Save",
     "add": "Add",
     "edit": "Edit",
@@ -374,6 +376,7 @@
     "toastImportedPartial": "{count, plural, one {# expense imported} other {# expenses imported}}, {skipped, plural, one {# row skipped} other {# rows skipped}}",
     "importError": "Error importing CSV",
     "imported": "Imported",
+    "importResult": "Import result",
     "totalValue": "Total value",
     "invalidRows": "Invalid rows ({count})",
     "rowLabel": "Row {line}:",
@@ -697,6 +700,7 @@
     "addedBy": "by {name}",
     "markPurchased": "Mark as purchased",
     "markNotPurchased": "Mark as not purchased",
+    "purchasedItem": "Purchased: {name}",
     "itemActions": "Item actions",
     "editTitle": "Edit item",
     "deleteTitle": "Delete this item?",

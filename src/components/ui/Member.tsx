@@ -19,6 +19,8 @@ export function MemberDot({
   const label = avatarLabel(name, size);
   return (
     <span
+      // role=img: aria-label is not exposed on a role-less span, so screen readers read the initials instead.
+      role="img"
       title={name}
       aria-label={name}
       className={cn(
@@ -53,8 +55,8 @@ export function MemberChip({
     <span className={cn("inline-flex items-center gap-2 min-w-0", className)}>
       <MemberDot colorIndex={colorIndex} name={name} size={22} />
       {/* On mobile the who→who row is too narrow for two names; the dot carries the name
-          via title/aria-label, so show the text label only from sm up. */}
-      <span className="hidden truncate text-sm text-ink sm:inline">{name}</span>
+          via title/aria-label, so show the text label only from sm up (hidden from screen readers, the dot names it). */}
+      <span className="hidden truncate text-sm text-ink sm:inline" aria-hidden>{name}</span>
     </span>
   );
 }

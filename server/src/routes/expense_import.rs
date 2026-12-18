@@ -108,18 +108,17 @@ pub async fn import(State(state): State<AppState>, house: ActiveHouse, request: 
     let default_date = super::expense_more::local_day(up.default_date.as_deref());
     let (rows, invalid) = csv::parse(&text, default_date.as_deref())?;
     // A row's own platform must be a system default or one of this house's, like check_tags on the expense routes.
-    let custom: Vec<&str> = rows.iter().filter_map(|r| r.platform.as_deref()).filter(|p| !DEFAULT_PLATFORMS.contains(p)).collect();
-    let house_platforms: Vec<String> = if custom.is_empty() {
+    let house_platforms: Vec<String> = if rows.iter().all(|r| r.platform.is_none()) {
         Vec::new()
     } else {
-        db.query(r#"SELECT "name" FROM "Platform" WHERE "groupId" = $1 AND "name" = ANY($2)"#, &[&house.group_id, &custom])
+        db.query(r#"SELECT "name" FROM "Platform" WHERE "groupId" = $1"#, &[&house.group_id])
             .await
             .map_err(|e| fail(&e))?
             .iter()
             .map(|r| r.get(0))
             .collect()
     };
-    let (rows, invalid) = csv::check_platforms(rows, invalid, |p| DEFAULT_PLATFORMS.contains(&p) || house_platforms.iter().any(|h| h == p));
+    let (rows, invalid) = csv::check_platforms(rows, invalid, &house_platforms);
     if rows.is_empty() {
         let detail = if invalid.is_empty() {
             String::new()

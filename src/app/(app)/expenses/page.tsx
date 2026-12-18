@@ -517,6 +517,7 @@ export default function ExpensesPage() {
     <div className="flex flex-col gap-5">
       {/* Keep one clear primary action and one compact overflow control at every viewport size. */}
       <PageHeader
+        tabTitle={t("title")}
         title={
           <>
             {t("title")}
@@ -801,19 +802,19 @@ export default function ExpensesPage() {
                                 <tr
                                   key={e.publicId}
                                   onClick={() => openView(e)}
-                                  onKeyDown={(ev) => {
-                                    if (ev.target !== ev.currentTarget) return; // ignore keys bubbling from the ⋯ menu
-                                    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openView(e); }
-                                  }}
-                                  tabIndex={0}
-                                  role="button"
-                                  aria-label={e.description}
-                                  aria-describedby={e.recurringExpenseId == null ? undefined : `by-person-recurring-${e.publicId}`}
-                                  className="group cursor-pointer border-t border-dotted border-rule align-middle transition-colors hover:bg-panel/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+                                  className="group cursor-pointer border-t border-dotted border-rule align-middle transition-colors hover:bg-panel/30"
                                 >
                                   <td className="px-2 py-2 text-xs leading-5 text-faint tnum" aria-hidden>{i + 1}</td>
                                   <td className="px-4 py-2 text-sm text-ink">
-                                    <span className="break-words">{e.description}</span>
+                                    {/* The keyboard way in: a real button keeps the row a table row and the ⋯ menu un-nested. */}
+                                    <button
+                                      type="button"
+                                      onClick={(ev) => { ev.stopPropagation(); openView(e); }}
+                                      aria-describedby={e.recurringExpenseId == null ? undefined : `by-person-recurring-${e.publicId}`}
+                                      className="break-words rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                                    >
+                                      {e.description}
+                                    </button>
                                     <RecurringMark expense={e} id={`by-person-recurring-${e.publicId}`} className="ml-1.5" />
                                     <ExpenseTags expense={e} className="mt-1" />
                                   </td>

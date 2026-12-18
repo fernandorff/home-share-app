@@ -55,3 +55,11 @@ describe("ImportCsvModal template", () => {
     expect(DEFAULT_PLATFORMS as readonly string[]).toContain(sample!.split(",")[3]);
   });
 });
+
+describe("ImportCsvModal result focus (a11y audit 2026-12-18)", () => {
+  const src = readFileSync(join(process.cwd(), "src/components/expenses/ImportCsvModal.tsx"), "utf8");
+  it("moves focus to a named result region after an import", () => {
+    expect(src).toContain("resultRef.current?.focus({ preventScroll: true });");
+    expect(src).toContain('<div ref={resultRef} tabIndex={-1} role="region" aria-label={t("importResult")}');
+  });
+});

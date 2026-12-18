@@ -16,3 +16,11 @@ describe("ExpenseFormModal tags created in the form", () => {
     expect(body).toContain("setCreatedPayments([])");
   });
 });
+
+describe("ExpenseDetailModal history (a11y audit 2026-12-18)", () => {
+  const detail = readFileSync(join(process.cwd(), "src/components/expenses/ExpenseDetailModal.tsx"), "utf8");
+  it("says which value is the old one and which the new one", () => {
+    expect(detail).toContain('<span className="sr-only">{tc("valueBefore")} </span>');
+    expect(detail).toContain('<span className="sr-only">{tc("valueAfter")}</span>');
+  });
+});

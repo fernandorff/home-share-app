@@ -77,7 +77,11 @@ export function ImportCsvModal({
   // rows sat below the fold of the sheet while the toast faded away.
   useEffect(() => {
     if (formError) fileErrorRef.current?.scrollIntoView({ block: "nearest" });
-    else if (result) resultRef.current?.scrollIntoView({ block: "start" });
+    else if (result) {
+      resultRef.current?.scrollIntoView({ block: "start" });
+      // The focused Import button disables itself; move focus to the outcome so it is read and not lost.
+      resultRef.current?.focus({ preventScroll: true });
+    }
   }, [result, formError]);
 
   // Reset state each time the modal opens; default payer = current user.
@@ -274,7 +278,7 @@ export function ImportCsvModal({
         </label>
 
         {result && (
-          <div ref={resultRef} className="flex flex-col gap-3">
+          <div ref={resultRef} tabIndex={-1} role="region" aria-label={t("importResult")} className="flex flex-col gap-3 outline-none">
             <ReceiptDivider />
             <div className="flex items-center justify-between text-sm">
               <span className="label-mono">{t("imported")}</span>

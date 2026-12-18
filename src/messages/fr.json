@@ -1,6 +1,8 @@
 {
   "Common": {
     "cancel": "Annuler",
+    "valueBefore": "avant :",
+    "valueAfter": "maintenant :",
     "save": "Enregistrer",
     "add": "Ajouter",
     "edit": "Modifier",
@@ -374,6 +376,7 @@
     "toastImportedPartial": "{count, plural, one {# dépense importée} other {# dépenses importées}}, {skipped, plural, one {# ligne ignorée} other {# lignes ignorées}}",
     "importError": "Erreur lors de l'importation du CSV",
     "imported": "Importées",
+    "importResult": "Résultat de l'import",
     "totalValue": "Valeur totale",
     "invalidRows": "Lignes invalides ({count})",
     "rowLabel": "Ligne {line} :",
@@ -697,6 +700,7 @@
     "addedBy": "par {name}",
     "markPurchased": "Marquer comme acheté",
     "markNotPurchased": "Marquer comme non acheté",
+    "purchasedItem": "Acheté : {name}",
     "itemActions": "Actions de l'article",
     "editTitle": "Modifier l'article",
     "deleteTitle": "Supprimer cet article ?",

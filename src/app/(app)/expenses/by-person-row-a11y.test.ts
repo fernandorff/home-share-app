@@ -2,24 +2,23 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The desktop "By person" table row must open the detail from the keyboard, like the list view's ExpenseRow.
+// The desktop "By person" row opens the detail from the keyboard through a real button on the description, so the
+// row keeps its table semantics and the ⋯ menu is not nested inside another interactive control.
 describe("By person desktop row keyboard access", () => {
   const page = readFileSync(join(process.cwd(), "src/app/(app)/expenses/page.tsx"), "utf8");
   const start = page.indexOf("{mg.items.map((e, i) => {");
   const row = page.slice(start, page.indexOf("</tr>", start));
+  const tr = row.slice(row.indexOf("<tr"), row.indexOf(">", row.indexOf("className=", row.indexOf("<tr"))));
 
-  it("is focusable and announced as a button", () => {
+  it("keeps the row a table row (no button role, not a tab stop)", () => {
     expect(start).toBeGreaterThan(-1);
     expect(row).toContain("onClick={() => openView(e)}");
-    expect(row).toContain('role="button"');
-    expect(row).toContain("tabIndex={0}");
-    expect(row).toContain("aria-label={e.description}");
-    expect(row).toContain("focus-visible:ring-2");
+    expect(tr).not.toContain('role="button"');
+    expect(tr).not.toContain("tabIndex");
   });
 
-  it("opens the detail on Enter or Space, ignoring keys from the row menu", () => {
-    expect(row).toContain("onKeyDown={(ev) => {");
-    expect(row).toContain("if (ev.target !== ev.currentTarget) return;");
-    expect(row).toContain('if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openView(e); }');
+  it("opens the detail from a button on the description", () => {
+    expect(row).toMatch(/<button\s+type="button"\s+onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); openView\(e\); \}\}/);
+    expect(row).toContain("focus-visible:ring-2");
   });
 });
