@@ -53,6 +53,9 @@ prisma/                   # schema.prisma + migrations (Prisma só como ferramen
   `cargo test --manifest-path server/Cargo.toml`. Esses não tocam banco. A CI roda o `cargo test` com
   `--features db-tests` (suíte de isolamento entre casas, spec 014) num banco descartável `homeshare_test` do Postgres
   do próprio job. A suíte recusa banco que não seja local com nome terminado em `_test`, e recusa `SENTRY_DSN` setado.
+  A CI também roda um teste de tela (`e2e/smoke.spec.ts`, Playwright + Chromium) contra o servidor Rust servindo
+  `dist/`, num banco descartável `homeshare_e2e`; falhou, não tem deploy. Localmente não instalar o Chromium do
+  Playwright (regra de navegador): a prova é a CI.
   Rodar local num Postgres descartável (nunca o `homeshare_dev` nem o de produção):
   ```sh
   docker run -d --rm --name homeshare-test-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5442:5432 postgres:16-alpine
