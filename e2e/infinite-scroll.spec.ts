@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 // Bug 2026-12-21: the expense list stopped after 3 pages (150 of 390) because the infinite-scroll sentinel stayed in
-// view and its observer never fired again. 120 expenses = 3 pages of 50; scrolling must reach every one of them.
+// view and its observer never fired again. 260 expenses = 6 pages of 50; scrolling must reach every one of them.
 const run = Date.now().toString(36);
 const user = { name: "E2E Scroller", username: `e2e-scroll-${run}`, password: "e2e-password-123" };
-const TOTAL = 120;
+const TOTAL = 260;
 
 test("scrolling the expense list loads every page", async ({ page, playwright, baseURL }) => {
   const api = await playwright.request.newContext({ baseURL });
@@ -31,8 +31,8 @@ test("scrolling the expense list loads every page", async ({ page, playwright, b
   await expect(rows.first()).toBeAttached();
   await expect
     .poll(async () => {
-      await page.mouse.wheel(0, 20_000);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       return rows.count();
-    }, { timeout: 30_000, intervals: [1_000] })
+    }, { timeout: 45_000, intervals: [1_200] })
     .toBe(TOTAL);
 });
