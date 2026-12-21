@@ -875,7 +875,9 @@
   "Theme": {
     "label": "Apariencia",
     "default": "Predeterminado",
-    "bolitas": "La Casa das Bolitas"
+    "bolitas": "La Casa das Bolitas",
+    "night": "Libro de Cuentas Nocturno",
+    "clarity": "Claridad"
   },
   "Settings": {
     "title": "Configuración",

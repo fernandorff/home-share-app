@@ -875,7 +875,9 @@
   "Theme": {
     "label": "Apparence",
     "default": "Par défaut",
-    "bolitas": "La Casa das Bolitas"
+    "bolitas": "La Casa das Bolitas",
+    "night": "Registre de Nuit",
+    "clarity": "Clarté"
   },
   "Settings": {
     "title": "Paramètres",

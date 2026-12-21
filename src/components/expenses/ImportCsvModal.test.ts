@@ -45,3 +45,9 @@ describe("ImportCsvModal outcome placement (R3-12)", () => {
     expect(source).toContain("<div ref={resultRef}");
   });
 });
+
+describe("ImportCsvModal file button focus ring", () => {
+  it("gives the peer focus ring offset a token color (the default offset is white, a bright band on a dark theme)", () => {
+    expect(source).toContain("peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card");
+  });
+});
