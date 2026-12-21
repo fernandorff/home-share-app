@@ -153,7 +153,7 @@ fn description(v: &Value) -> Result<String, ApiError> {
 }
 
 fn amount(v: &Value) -> Result<i64, ApiError> {
-    let n = v.as_f64().filter(|n| n.is_finite() && *n > 0.0).ok_or_else(|| invalid("Amount must be greater than zero", "AMOUNT_INVALID"))?;
+    let n = v.as_f64().filter(|n| n.is_finite() && *n >= 0.01).ok_or_else(|| invalid("Amount must be greater than zero", "AMOUNT_INVALID"))?;
     if !input::is_cents(n) {
         return Err(invalid("Amount must have at most 2 decimal places", "AMOUNT_PRECISION"));
     }
@@ -612,9 +612,14 @@ pub async fn post_due(state: &AppState, only: Option<i32>, deadline: Option<std:
     };
     let mut due: Vec<(Rule, Vec<String>, String)> = Vec::new();
     for rule in rules {
+        // Without its last closed period a rule could re-post an old month, so a failed lookup skips it this run.
         let closed = match state.pool.get().await {
-            Ok(db) => last_closed(&db, rule.id).await.ok().flatten(),
-            Err(_) => None,
+            Ok(db) => last_closed(&db, rule.id).await.map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
+        };
+        let Ok(closed) = closed.inspect_err(|e| eprintln!("recurring expense posting failed: {e}")) else {
+            result.failed += 1;
+            continue;
         };
         let periods = eligible_periods(rule.day_of_month, &rule.active_from, &local_today(&rule.timezone), closed.as_deref(), CATCH_UP);
         if let Some(first) = periods.first() {

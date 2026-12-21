@@ -24,3 +24,10 @@ describe("Modal placement (R3-13 / R3-06)", () => {
     expect(source).not.toContain("max-h-[92dvh]");
   });
 });
+
+describe("Modal focus return from a menu item (a11y audit 2026-12-18)", () => {
+  it("falls back to the last element focused outside a menu when focus is on <body> or in a menu", () => {
+    expect(source).toContain('if (!el.closest?.(\'[role="menu"]\')) lastOutsideMenu = el;');
+    expect(source).toContain("active === document.body || active.closest('[role=\"menu\"]') ? lastOutsideMenu : active");
+  });
+});

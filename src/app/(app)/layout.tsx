@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { SessionProvider, useSession } from "@/lib/session";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -7,11 +8,24 @@ import { AppChrome } from "@/components/app/AppChrome";
 import { Onboarding } from "@/components/app/Onboarding";
 import { PushMessageListener, PushSync } from "@/components/app/ServiceWorkerRegistrar";
 import { NotificationsProvider } from "@/lib/notifications-context";
-import { Spinner } from "@/components/ui/Feedback";
+import { EmptyState, Spinner } from "@/components/ui/Feedback";
+import { Button } from "@/components/ui/Button";
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const { me, loading } = useSession();
+  const { me, loading, loadError, refresh } = useSession();
   const t = useTranslations("Common");
+  const [retrying, setRetrying] = useState(false);
+
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await refresh();
+    } catch {
+      // Still failing: the error state stays on screen (a 401 redirects inside the api wrapper).
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -24,8 +38,23 @@ function Shell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // 401 already redirected to /auth/login; render nothing while it navigates.
-  if (!me) return null;
+  if (!me) {
+    // 401 already redirected to /auth/login; render nothing while it navigates.
+    if (!loadError) return null;
+    return (
+      <div className="grid min-h-dvh place-items-center">
+        <EmptyState
+          title={t("sessionLoadError")}
+          icon="↻"
+          action={
+            <Button variant="secondary" loading={retrying} onClick={retry}>
+              {t("retry")}
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   // Spec 010: the push sync needs only the session and the locale, so it sits before the onboarding gate — a member
   // without a house yet re-registers this device (or releases a shared browser's subscription) too. It is the same

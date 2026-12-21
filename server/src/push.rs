@@ -8,7 +8,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64, Engine};
 use hkdf::Hkdf;
 use p256::{
     ecdsa::{signature::Signer, Signature, SigningKey},
-    elliptic_curve::sec1::ToEncodedPoint,
+    elliptic_curve::sec1::ToSec1Point,
     PublicKey, SecretKey,
 };
 use serde_json::{json, Value};
@@ -34,7 +34,7 @@ static CLIENT: LazyLock<reqwest::Client> =
 /// The aes128gcm body for one device, with the sender key and salt given (tests pin them to the RFC's example).
 pub fn encrypt_with(ua_public: &[u8], auth: &[u8], plaintext: &[u8], sender: &SecretKey, salt: [u8; 16]) -> Result<Vec<u8>, String> {
     let ua = PublicKey::from_sec1_bytes(ua_public).map_err(|_| "bad p256dh")?;
-    let as_public = sender.public_key().to_encoded_point(false);
+    let as_public = sender.public_key().to_sec1_point(false);
     let shared = p256::ecdh::diffie_hellman(sender.to_nonzero_scalar(), ua.as_affine());
     let mut key_info = b"WebPush: info\0".to_vec();
     key_info.extend_from_slice(ua_public);
@@ -61,7 +61,18 @@ fn encrypt(p256dh: &str, auth: &str, plaintext: &[u8]) -> Result<Vec<u8>, String
     let (ua_public, auth) = (B64.decode(p256dh).map_err(|_| "bad p256dh")?, B64.decode(auth).map_err(|_| "bad auth")?);
     let mut salt = [0u8; 16];
     rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut salt);
-    encrypt_with(&ua_public, &auth, plaintext, &SecretKey::random(&mut rand_core::OsRng), salt)
+    encrypt_with(&ua_public, &auth, plaintext, &random_secret(), salt)
+}
+
+/// A fresh sender key from OS randomness (p256 0.14 wants rand_core 0.10; rejection keeps it uniform in range).
+fn random_secret() -> SecretKey {
+    loop {
+        let mut bytes = [0u8; 32];
+        rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut bytes);
+        if let Ok(key) = SecretKey::from_slice(&bytes) {
+            return key;
+        }
+    }
 }
 
 // ---- VAPID (RFC 8292) ----
@@ -326,6 +337,11 @@ mod tests {
     }
 
     /// RFC 8291 §5 / Appendix A: the exact body the RFC's keys, salt and plaintext produce.
+    #[test]
+    fn sender_keys_are_fresh() {
+        assert_ne!(random_secret().to_bytes(), random_secret().to_bytes());
+    }
+
     #[test]
     fn rfc_8291_example() {
         let sender = SecretKey::from_slice(&b64("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw")).unwrap();

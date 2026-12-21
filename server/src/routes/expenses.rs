@@ -174,7 +174,7 @@ pub async fn list(State(state): State<AppState>, house: ActiveHouse, RawQuery(ra
     let from = r#"FROM "Expense" e JOIN "User" p ON p."id" = e."payerId""#;
 
     let db = state.pool.get().await.map_err(|e| fail(&e))?;
-    let page_sql = format!("{} WHERE {where_sql} ORDER BY {order} LIMIT {page_size} OFFSET {}", select(), (page - 1) * page_size);
+    let page_sql = format!("{} WHERE {where_sql} ORDER BY {order} LIMIT {page_size} OFFSET {}", select(), (page - 1).saturating_mul(page_size));
     let rows = db.query(&page_sql, &refs).await.map_err(|e| fail(&e))?;
     let totals = db
         .query_one(&format!(r#"SELECT count(*), COALESCE(SUM(e."amount"), 0)::text {from} WHERE {where_sql}"#), &refs)

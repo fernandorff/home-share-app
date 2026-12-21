@@ -211,6 +211,7 @@ export default function NotificationsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
+        tabTitle={t("title")}
         title={
           <span className="inline-flex flex-wrap items-center gap-2">
             {t("title")}
