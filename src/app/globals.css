@@ -147,6 +147,143 @@
   background-size: 200% 100%;
 }
 
+/* ============================================================
+   Theme: night — calm dark ledger for bedtime (blue-charcoal page,
+   warm cream ink, candle-amber stamp, pastel money and tags).
+   Ink is light and paper is dark, so the inverted pairs
+   (bg-ink text-paper, bg-stamp-text text-paper) stay correct.
+   ============================================================ */
+[data-theme="night"] {
+  /* Dark native controls: date pickers, select popups, scrollbars, checkboxes */
+  color-scheme: dark;
+
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Surfaces step up in lightness to show depth (dark shadows vanish on a dark page) */
+  --color-paper: #14161b;
+  --color-card: #1b1e25;
+  --color-panel: #242833;
+  --color-ink: #e4ddcc;
+  --color-ink-soft: #bdb5a4;
+  --color-faint: #9d9788;
+  --color-rule: #3a3f4b;
+
+  --color-stamp: #e2a24f;
+  --color-stamp-text: #e9b066;
+  --color-stamp-soft: #2f2719;
+  --color-credit: #84c8a0; /* a receber — mint */
+  --color-debt: #f0928a;   /* deve — coral */
+
+  --color-cat: #c6aae2;       /* categoria — lavender */
+  --color-cat-soft: #2a2434;
+  --color-plat: #96b8da;      /* plataforma — steel blue */
+  --color-plat-soft: #1e2a37;
+  --color-pay: #d5bf8b;       /* forma de pagamento — wheat */
+  --color-pay-soft: #2b2719;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+[data-theme="night"] .paper-grain {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    transparent 27px,
+    rgba(228, 221, 204, 0.03) 27px,
+    rgba(228, 221, 204, 0.03) 28px
+  );
+}
+[data-theme="night"] .skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-panel) 25%,
+    #2d323e 37%,
+    var(--color-panel) 63%
+  );
+  background-size: 200% 100%;
+}
+/* Modal and drawer scrim: with a light ink, bg-ink/40 would lay a cream veil over the page. */
+[data-theme="night"] .bg-ink\/40 {
+  background-color: rgb(4 5 8 / 0.6);
+}
+/* Danger button: the stamp is amber (night) or indigo (clarity), so it would not read as danger; the debt red does. */
+[data-theme="night"] .bg-stamp-text.border-stamp-text {
+  background-color: var(--color-debt);
+  border-color: var(--color-debt);
+}
+[data-theme="clarity"] .bg-stamp-text.border-stamp-text {
+  background-color: var(--color-debt);
+  border-color: var(--color-debt);
+}
+/* Login/register error alerts use stamp text: keep them in the error colour where the stamp is not red. */
+[data-theme="night"] .bg-stamp-soft.text-stamp-text.border-debt\/40,
+[data-theme="clarity"] .bg-stamp-soft.text-stamp-text.border-debt\/40 {
+  color: var(--color-debt);
+}
+/* Member avatars: the ink (#16140f) and taupe fills nearly match the dark page, so their faint outline is raised. */
+[data-theme="night"] .border-ink\/10 {
+  border-color: rgb(228 221 204 / 0.35); /* night ink at 35%; a literal, so no light-ink fallback is compiled */
+}
+
+/* ============================================================
+   Theme: clarity — modern minimal light (cool greys, system sans,
+   one indigo accent, soft medium corners, almost no grain).
+   ============================================================ */
+[data-theme="clarity"] {
+  color-scheme: light;
+
+  --font-mono: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-paper: #f3f4f6;
+  --color-card: #ffffff;
+  --color-panel: #e7e9ee;
+  --color-ink: #111827;
+  --color-ink-soft: #4b5563;
+  --color-faint: #596170;
+  --color-rule: #d4d8df;
+
+  --color-stamp: #4f46e5;
+  --color-stamp-text: #4338ca;
+  --color-stamp-soft: #eaebfd;
+  /* Darkened from #047857, which read 4.51:1 on panel */
+  --color-credit: #036648; /* a receber — emerald */
+  --color-debt: #b91c1c;   /* deve — red */
+
+  --color-cat: #86198f;       /* categoria — fuchsia */
+  --color-cat-soft: #f8e8fa;
+  --color-plat: #0e6680;      /* plataforma — deep cyan */
+  --color-plat-soft: #e2f1f6;
+  --color-pay: #8a4b0b;       /* forma de pagamento — burnt amber */
+  --color-pay-soft: #f8eddc;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+[data-theme="clarity"] .paper-grain {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    transparent 27px,
+    rgba(17, 24, 39, 0.02) 27px,
+    rgba(17, 24, 39, 0.02) 28px
+  );
+}
+[data-theme="clarity"] .skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-panel) 25%,
+    #f1f3f6 37%,
+    var(--color-panel) 63%
+  );
+  background-size: 200% 100%;
+}
+
 @layer base {
   :root {
     color-scheme: light;

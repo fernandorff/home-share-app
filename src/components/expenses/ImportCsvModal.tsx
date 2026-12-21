@@ -198,7 +198,7 @@ export function ImportCsvModal({
               variant="secondary"
               size="sm"
               onClick={() => fileInputRef.current?.click()}
-              className="peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
+              className="peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card"
             >
               {t("chooseFile")}
             </Button>

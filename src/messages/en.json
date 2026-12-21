@@ -887,7 +887,9 @@
   "Theme": {
     "label": "Skin",
     "default": "Default",
-    "bolitas": "La Casa das Bolitas"
+    "bolitas": "La Casa das Bolitas",
+    "night": "Night Ledger",
+    "clarity": "Clarity"
   },
   "Settings": {
     "title": "Settings",
