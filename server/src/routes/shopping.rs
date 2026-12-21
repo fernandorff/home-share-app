@@ -167,6 +167,9 @@ pub async fn update(State(state): State<AppState>, house: ActiveHouse, Path(publ
         other if !input::truthy(other) || other.is_string() => return Err(ApiError::plain(StatusCode::BAD_REQUEST, "Name is required")),
         _ => return Err(fail(&"name.trim is not a function")),
     };
+    if name.encode_utf16().count() > 200 {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Name too long (max 200 characters)", "NAME_TOO_LONG"));
+    }
     let actor = house.session.user_id as i32;
     let mut db = state.pool.get().await.map_err(|e| fail(&e))?;
     let Some(existing) = find_owned(&db, house.group_id, &public_id).await.map_err(|e| fail(&e))? else { return Err(not_found()) };
@@ -271,10 +274,13 @@ pub async fn replace_links(State(state): State<AppState>, house: ActiveHouse, Pa
     let Some(raw) = body["expenseIds"].as_array().filter(|ids| ids.iter().all(|id| id.as_str().is_some_and(input::is_uuid))) else {
         return Err(invalid("Expense IDs must be valid UUIDs"));
     };
-    let mut expense_ids: Vec<String> = Vec::with_capacity(raw.len());
+    let mut expense_ids: Vec<String> = Vec::with_capacity(raw.len().min(MAX_LINKS + 1));
     for id in raw.iter().filter_map(Value::as_str) {
         if !expense_ids.iter().any(|e| e == id) {
             expense_ids.push(id.to_string());
+        }
+        if expense_ids.len() > MAX_LINKS {
+            break; // already too many: stop before the dedupe grows quadratic
         }
     }
     if expense_ids.len() > MAX_LINKS {

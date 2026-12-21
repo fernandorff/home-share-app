@@ -329,6 +329,8 @@ async fn remove_member(state: &AppState, group_id: i32, user_id: i32, actor: i32
     let target = membership(&db, user_id, group_id).await.map_err(|e| fail(&e))?;
     let Some(target) = target.filter(|t| t["leftAt"].is_null()) else { return Err(member_gone()) };
     let tx = db.transaction().await.map_err(|e| fail(&e))?;
+    // Lock the house first: two admins leaving or removing each other at once would each count the other as still there.
+    tx.execute(r#"SELECT 1 FROM "Group" WHERE "id" = $1 FOR UPDATE"#, &[&group_id]).await.map_err(|e| fail(&e))?;
     let sql = format!(r#"UPDATE "GroupMember" SET "leftAt" = date_trunc('milliseconds', now() AT TIME ZONE 'UTC') WHERE "id" = $1 RETURNING {MEMBER_COLUMNS}{ISO}), to_char("leftAt", {ISO})"#);
     let row = tx.query_one(&sql, &[&id_of(&target)]).await.map_err(|e| fail(&e))?;
     let counts = tx

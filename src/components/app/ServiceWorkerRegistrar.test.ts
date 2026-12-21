@@ -77,7 +77,7 @@ describe("ServiceWorkerRegistrar â€” PushSync + PushMessageListener (spec 010 â€
     expect(layout).toContain('import { PushMessageListener, PushSync } from "@/components/app/ServiceWorkerRegistrar";');
     expect(layout.match(/<PushSync \/>/g)).toHaveLength(1);
     expect(layout.match(/<PushMessageListener \/>/g)).toHaveLength(1);
-    const order = ["if (!me) return null;", "<PushSync />", "me.user.groups.length === 0 ?", "<Onboarding />", "<NotificationsProvider>"].map((s) => layout.indexOf(s));
+    const order = ["if (!loadError) return null;", "<PushSync />", "me.user.groups.length === 0 ?", "<Onboarding />", "<NotificationsProvider>"].map((s) => layout.indexOf(s));
     expect(order.every((at) => at > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // Onboarding is a branch, not an early return that would skip the sync; PushSync stays the same first child in both

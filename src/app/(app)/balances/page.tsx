@@ -30,7 +30,7 @@ export default function BalancesPage() {
   const thh = useTranslations("Household");
   const tacc = useTranslations("Account");
   const apiErr = useApiError();
-  const { members, activeGroup } = useSession();
+  const { me, members, activeGroup } = useSession();
   const toast = useToast();
   const locale = useLocale();
   const [data, setData] = useState<BalancesResponse | null>(null);
@@ -57,8 +57,13 @@ export default function BalancesPage() {
 
   useEffect(() => {
     setLoading(true);
+    setData(null); // a failed load must not leave the previous house's balances on screen
     load();
   }, [activeGroup?.id, load]);
+
+  // Mirrors the server rule (settlements.rs delete): who recorded it, who paid it, or a house admin.
+  const canDelete = (p: Payment) =>
+    activeGroup?.role === "ADMIN" || p.createdById === me?.user.id || p.fromUser.id === me?.user.id;
 
   const colorOf = (userId: number) =>
     members.find((m) => m.id === userId)?.colorIndex ?? 0;
@@ -343,16 +348,18 @@ export default function BalancesPage() {
                         area, overflowing the line evenly. */}
                     <span className="relative flex h-[22px] shrink-0 items-center gap-3">
                       <Money value={p.amount} className="font-display text-sm font-bold" />
-                      <button
-                        type="button"
-                        aria-label={ts("deletePayment")}
-                        onClick={() => setDeleteTarget(p)}
-                        // min-h-11 min-w-11: 44px touch floor on mobile (D3 — destructive ✕ was 27x28);
-                        // sm:* restores the compact desktop size.
-                        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-sm text-ink-soft transition-colors hover:bg-panel hover:text-debt md:min-h-0 md:min-w-0"
-                      >
-                        ✕
-                      </button>
+                      {canDelete(p) && (
+                        <button
+                          type="button"
+                          aria-label={ts("deletePayment")}
+                          onClick={() => setDeleteTarget(p)}
+                          // min-h-11 min-w-11: 44px touch floor on mobile (D3 — destructive ✕ was 27x28);
+                          // sm:* restores the compact desktop size.
+                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-2 py-1 text-sm text-ink-soft transition-colors hover:bg-panel hover:text-debt md:min-h-0 md:min-w-0"
+                        >
+                          ✕
+                        </button>
+                      )}
                     </span>
                   </div>
                   {/* U5: aria-hidden — each MemberChip's dot already carries its name via aria-label/title, so this phone-only text is a sighted-only duplicate.

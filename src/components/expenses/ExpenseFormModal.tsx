@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "use-intl";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -95,9 +95,16 @@ export function ExpenseFormModal({
   const [selCategories, setSelCategories] = useState<Set<string>>(new Set());
   const [selPlatforms, setSelPlatforms] = useState<Set<string>>(new Set());
   const [selPayments, setSelPayments] = useState<Set<string>>(new Set());
+  const tagFieldId = useId();
   const [createdCategories, setCreatedCategories] = useState<Category[]>([]);
   const [createdPlatforms, setCreatedPlatforms] = useState<Platform[]>([]);
   const [createdPayments, setCreatedPayments] = useState<PaymentMethod[]>([]);
+  // Tags created here belong to the house they were created in: drop them when the active house changes.
+  useEffect(() => {
+    setCreatedCategories([]);
+    setCreatedPlatforms([]);
+    setCreatedPayments([]);
+  }, [activeGroup?.id]);
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [amountMasked, setAmountMasked] = useState("");
@@ -365,7 +372,8 @@ export function ExpenseFormModal({
       platforms: [...selPlatforms],
       paymentMethods: [...selPayments],
       description: description.trim(),
-      notes: notes.trim() === "" ? undefined : notes.trim(),
+      // null, not undefined: JSON drops undefined keys, and a missing key leaves the old notes in place on edit.
+      notes: notes.trim() === "" ? null : notes.trim(),
       categories: [...selCategories],
       amount,
       date,
@@ -772,16 +780,16 @@ export function ExpenseFormModal({
           </div>
         )}
 
-        <Field label={t("categoryLabel")}>
-          <MultiSelect tone="category" options={categoryOptions} selected={selCategories} onToggle={toggleTag(setSelCategories)} placeholder={t("selectPlaceholder")} searchPlaceholder={t("searchTags")} searchLabel={t("searchCategoriesLabel")} createLabel={(name) => t("createTag", { name })} onCreate={(name) => createTag("category", name)} />
+        <Field label={t("categoryLabel")} htmlFor={`${tagFieldId}-category`}>
+          <MultiSelect id={`${tagFieldId}-category`} tone="category" options={categoryOptions} selected={selCategories} onToggle={toggleTag(setSelCategories)} placeholder={t("selectPlaceholder")} searchPlaceholder={t("searchTags")} searchLabel={t("searchCategoriesLabel")} createLabel={(name) => t("createTag", { name })} onCreate={(name) => createTag("category", name)} />
         </Field>
 
-        <Field label={t("platformLabel")}>
-          <MultiSelect tone="platform" options={platformOptions} selected={selPlatforms} onToggle={toggleTag(setSelPlatforms)} placeholder={t("selectPlaceholder")} searchPlaceholder={t("searchTags")} searchLabel={t("searchPlatformsLabel")} createLabel={(name) => t("createTag", { name })} onCreate={(name) => createTag("platform", name)} />
+        <Field label={t("platformLabel")} htmlFor={`${tagFieldId}-platform`}>
+          <MultiSelect id={`${tagFieldId}-platform`} tone="platform" options={platformOptions} selected={selPlatforms} onToggle={toggleTag(setSelPlatforms)} placeholder={t("selectPlaceholder")} searchPlaceholder={t("searchTags")} searchLabel={t("searchPlatformsLabel")} createLabel={(name) => t("createTag", { name })} onCreate={(name) => createTag("platform", name)} />
         </Field>
 
-        <Field label={t("paymentLabel")}>
-          <MultiSelect tone="payment" options={paymentOptions} selected={selPayments} onToggle={toggleTag(setSelPayments)} placeholder={t("selectPlaceholder")} searchPlaceholder={t("searchTags")} searchLabel={t("searchPaymentsLabel")} createLabel={(name) => t("createTag", { name })} onCreate={(name) => createTag("payment", name)} />
+        <Field label={t("paymentLabel")} htmlFor={`${tagFieldId}-payment`}>
+          <MultiSelect id={`${tagFieldId}-payment`} tone="payment" options={paymentOptions} selected={selPayments} onToggle={toggleTag(setSelPayments)} placeholder={t("selectPlaceholder")} searchPlaceholder={t("searchTags")} searchLabel={t("searchPaymentsLabel")} createLabel={(name) => t("createTag", { name })} onCreate={(name) => createTag("payment", name)} />
         </Field>
       </div>
     </Modal>

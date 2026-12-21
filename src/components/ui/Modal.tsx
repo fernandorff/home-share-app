@@ -6,6 +6,16 @@ import { useEffect, useRef } from "react";
 import { cn } from "./cn";
 import type { ReactNode } from "react";
 
+// The last element focused outside a menu. A dialog opened from a menu item finds focus on <body> (the menu has
+// already unmounted), so it returns focus to the menu's trigger, the last thing focused before the menu.
+let lastOutsideMenu: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    const el = e.target as HTMLElement;
+    if (!el.closest?.('[role="menu"]')) lastOutsideMenu = el;
+  });
+}
+
 export function Modal({
   open,
   onOpenChange,
@@ -32,7 +42,9 @@ export function Modal({
   // Capture whatever was focused when the modal opened and restore it in onCloseAutoFocus.
   const triggerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (open) triggerRef.current = document.activeElement as HTMLElement | null;
+    if (!open) return;
+    const active = document.activeElement as HTMLElement | null;
+    triggerRef.current = !active || active === document.body || active.closest('[role="menu"]') ? lastOutsideMenu : active;
   }, [open]);
 
   return (
