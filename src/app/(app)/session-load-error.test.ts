@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // No DOM in this vitest setup: pin the contracts on the source, like the other page-level tests.
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+// Line endings normalized: a Windows checkout has CRLF, and some checks span lines.
+const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8").replace(/\r\n/g, "\n");
 
 describe("startup /api/auth/me failure (not a 401)", () => {
   const session = read("src/lib/session.tsx");
