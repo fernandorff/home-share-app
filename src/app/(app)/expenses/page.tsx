@@ -869,7 +869,7 @@ export default function ExpensesPage() {
             })}
           </div>
           {byPersonState.hasMore && (
-            <div ref={byPersonSentinelRef} className="flex items-center justify-center py-4">
+            <div key={byPersonState.items.length} ref={byPersonSentinelRef} className="flex items-center justify-center py-4">
               {byPersonState.loadingMore && <span className="label-mono text-faint">{t("loadingMore")}</span>}
             </div>
           )}
@@ -977,7 +977,7 @@ export default function ExpensesPage() {
         {/* Infinite-scroll sentinel (BL-20/P3) — loads the next page once it's in view. Keyed by the item count so
             each page remounts it: a fresh observer reports "still in view" at once, where the old one stays silent. */}
         {listState.hasMore && (
-          <div ref={sentinelRef} className="flex items-center justify-center py-4">
+          <div key={listState.items.length} ref={sentinelRef} className="flex items-center justify-center py-4">
             {listState.loadingMore && <span className="label-mono text-faint">{t("loadingMore")}</span>}
           </div>
         )}
