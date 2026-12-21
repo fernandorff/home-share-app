@@ -115,9 +115,10 @@ jobs:
 
       - name: Live check (API + database)
         if: steps.tip.outputs.latest == 'true'
+        # Straight to Fly: Cloudflare's Bot Fight Mode challenges the runner (AWS IP, curl) with a 403.
         run: |
           for i in $(seq 1 12); do
-            curl -fsS --max-time 10 "https://homeshare.fernandorffdev.com/api/health?db=1" && exit 0
+            curl -fsS --max-time 10 "https://home-share.fly.dev/api/health?db=1" && exit 0
             sleep 5
           done
           echo "Production did not answer /api/health?db=1 within a minute after the deploy" >&2
