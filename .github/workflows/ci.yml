@@ -68,6 +68,26 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/homeshare_test
 
+      # Smoke E2E (e2e/smoke.spec.ts): the Rust server serves dist/ on its own throwaway `homeshare_e2e` database;
+      # Chromium signs in, lists expenses, adds one, opens Balances and Shopping. Part of `check`, so a broken
+      # screen stops the deploy.
+      - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/homeshare_e2e
+      - run: cargo build --manifest-path server/Cargo.toml
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/homeshare_e2e
+          JWT_SECRET: e2e-ci-only-secret-not-used-anywhere-else
+          WEB_DIR: dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
   deploy:
     needs: check
     if: github.event_name == 'push'

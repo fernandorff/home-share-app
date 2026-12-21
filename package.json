@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@formatjs/icu-messageformat-parser": "^3.5.3",
+    "@playwright/test": "1.65.2",
     "@resvg/resvg-js": "2.6.2",
     "@tailwindcss/postcss": "^4.2.4",
     "@tailwindcss/vite": "^4.2.4",
