@@ -13,6 +13,8 @@ import { APP_NAVIGATION } from "@/components/app/navigation";
 import { Spinner } from "@/components/ui/Feedback";
 import { useHouseParam } from "@/lib/use-house-param";
 import { logout } from "@/lib/logout";
+import { useToast } from "@/components/ui/Toast";
+import { useApiError } from "@/lib/api-errors";
 
 function useIsActive() {
   const pathname = usePathname();
@@ -23,6 +25,9 @@ function HouseSelector() {
   const { me, activeGroup, switchGroup } = useSession();
   const router = useRouter();
   const t = useTranslations("Nav");
+  const th = useTranslations("Household");
+  const toast = useToast();
+  const apiErr = useApiError();
   if (!me || !activeGroup) return null;
 
   return (
@@ -42,7 +47,13 @@ function HouseSelector() {
     >
       <MenuLabel>{t("yourHouses")}</MenuLabel>
       {me.user.groups.map((g) => (
-        <MenuItem key={g.id} onSelect={() => g.id !== activeGroup.id && void switchGroup(g.id)}>
+        <MenuItem
+          key={g.id}
+          onSelect={() =>
+            g.id !== activeGroup.id &&
+            switchGroup(g.id).catch((err) => toast(apiErr(err, th("switchError")), "error"))
+          }
+        >
           <MemberDot colorIndex={g.colorIndex} name={g.name} size={18} />
           <span className="min-w-0 flex-1 truncate">{g.name}</span>
           {g.id === activeGroup.id && <span className="text-stamp-text">✓</span>}

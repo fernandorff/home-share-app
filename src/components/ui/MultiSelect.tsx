@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { cn } from "./cn";
 import { Spinner } from "./Feedback";
 import type { TagTone } from "./Stamp";
@@ -15,6 +15,7 @@ const TONE_DOT: Record<TagTone, string> = {
 };
 
 export function MultiSelect({
+  id,
   options,
   selected,
   onToggle,
@@ -25,6 +26,8 @@ export function MultiSelect({
   onCreate,
   tone = "default",
 }: {
+  /** The trigger's id, so a `<label htmlFor>` (Field) names it; the selection is read as its description. */
+  id?: string;
   options: { value: string; label: string }[];
   selected: Set<string>;
   onToggle: (value: string) => void;
@@ -39,6 +42,8 @@ export function MultiSelect({
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const dropdown = useTouchSafeDropdown(() => setQuery(""));
+  const summaryId = useId();
+  const searchRef = useRef<HTMLInputElement>(null);
   const labels = options.filter((option) => selected.has(option.value)).map((option) => option.label);
   const summary = labels.length === 0
     ? placeholder
@@ -73,11 +78,13 @@ export function MultiSelect({
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
+          id={id}
+          aria-describedby={summaryId}
           {...dropdown.triggerProps}
           className="flex min-h-11 w-full items-center gap-2 rounded-md border border-rule bg-card px-3 text-left text-sm text-ink transition-colors hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", TONE_DOT[tone])} aria-hidden />
-          <span className={cn("min-w-0 flex-1 truncate", labels.length === 0 && "text-faint")}>{summary}</span>
+          <span id={summaryId} className={cn("min-w-0 flex-1 truncate", labels.length === 0 && "text-faint")}>{summary}</span>
           <span className="shrink-0 text-faint" aria-hidden>▾</span>
         </button>
       </DropdownMenu.Trigger>
@@ -86,13 +93,27 @@ export function MultiSelect({
           align="start"
           sideOffset={6}
           collisionPadding={8}
+          onKeyDown={(event) => {
+            // Radix keeps Tab and arrows on the items, so typing anywhere in the menu goes to the search field.
+            if (event.target === searchRef.current || event.key.length !== 1 || event.key === " ") return;
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            event.preventDefault();
+            setQuery((q) => q + event.key);
+            searchRef.current?.focus();
+          }}
           className="anim-pop z-[60] w-[var(--radix-dropdown-menu-trigger-width)] min-w-64 max-w-[calc(100vw-1rem)] rounded-md border border-ink bg-card p-1 shadow-[3px_3px_0_rgba(22,20,15,0.14)]"
         >
           <div className="p-1">
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => event.stopPropagation()}
+              ref={searchRef}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key !== "ArrowDown") return;
+                event.preventDefault(); // back to the items: the first option, or "Create …"
+                event.currentTarget.closest('[role="menu"]')?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
+              }}
               placeholder={searchPlaceholder}
               aria-label={searchLabel ?? searchPlaceholder}
               className="min-h-11 w-full rounded-sm border border-rule bg-paper px-3 text-sm text-ink outline-none placeholder:text-faint focus:border-ink"

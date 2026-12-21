@@ -23,7 +23,7 @@ bcrypt = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 # Web Push (RFC 8291 encryption, RFC 8292 VAPID) and its HTTP client.
-p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+p256 = { version = "0.14", features = ["ecdh", "ecdsa"] }
 hkdf = "0.12"
 sha2 = "0.10"
 aes-gcm = "0.10"
