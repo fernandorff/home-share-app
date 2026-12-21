@@ -16,3 +16,13 @@ describe("Expenses infinite-scroll sentinels", () => {
     expect(page).toContain("<div key={byPersonState.items.length} ref={byPersonSentinelRef}");
   });
 });
+
+// Bug 2026-12-21: By person puts payers side by side, so a month half loaded in one column looked complete next to the
+// server's full-month total (Tatiana, February: 1 of 6 shown under R$ 9,118.55). That view now loads every page.
+describe("By person loads every page", () => {
+  const page = readFileSync(join(process.cwd(), "src/app/(app)/expenses/page.tsx"), "utf8").replace(/\r\n/g, "\n");
+
+  it("keeps asking for the next page while the view is open", () => {
+    expect(page).toContain(`if (view === "byPayer" && byPersonState.hasMore && !byPersonState.loadingMore && !byPersonState.initialLoading) loadMoreByPerson();`);
+  });
+});
