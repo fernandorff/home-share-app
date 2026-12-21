@@ -31,8 +31,9 @@ const RENAMES: [(&str, &str); 8] = [
     ("account", "settings/account"),
 ];
 
-/// CSP_PROD in next.config.ts.
-const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+/// CSP_PROD in next.config.ts, plus the host of the Cloudflare Web Analytics beacon that Cloudflare injects
+/// (https://developers.cloudflare.com/web-analytics/faq/). Host only: the beacon's path carries a version.
+const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
 font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
 /// headers() in next.config.ts, for every response. CSP and HSTS always: this server only ever serves the built app
@@ -279,6 +280,16 @@ mod tests {
         for p in ["/sw.js", "/manifest.json", "/icons/icon-192.png", "/icon.svg"] {
             assert_eq!(cache_control(p), "no-cache");
         }
+    }
+
+    #[test]
+    fn csp_lets_cloudflare_web_analytics_load() {
+        // Cloudflare injects its beacon (static.cloudflareinsights.com/beacon.min.js/v…) and posts to its own
+        // /cdn-cgi path on this host, so only script-src needs the host.
+        let csp = security_headers(true).into_iter().find(|(name, _)| name == header::CONTENT_SECURITY_POLICY).unwrap().1;
+        let csp = csp.to_str().unwrap();
+        assert!(csp.contains("script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com;"), "{csp}");
+        assert!(csp.contains("connect-src 'self';"), "{csp}");
     }
 
     #[test]

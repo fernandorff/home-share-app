@@ -229,6 +229,11 @@ export default function ExpensesPage() {
     onError: (err) => toast(apiErr(err, t("loadError")), "error"),
   });
   const loadMoreByPerson = byPersonState.loadMore;
+  // Payers sit side by side, so a month half loaded in one column looks complete next to its full-month total:
+  // this view loads every page. shortcut: fine for a house's few hundred expenses; page per payer if it reaches thousands.
+  useEffect(() => {
+    if (view === "byPayer" && byPersonState.hasMore && !byPersonState.loadingMore && !byPersonState.initialLoading) loadMoreByPerson();
+  }, [view, byPersonState.hasMore, byPersonState.loadingMore, byPersonState.initialLoading, byPersonState.items.length, loadMoreByPerson]);
 
   // True house total, used only to tell "no expenses at all" apart from "no results for this
   // filter". When NO filter is active, `listState.total` already IS the real house total, so we
