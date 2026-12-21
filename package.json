@@ -20,7 +20,7 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-router": "^7.18.5",
-    "use-intl": "^4.8.3"
+    "use-intl": "^4.16.2"
   },
   "devDependencies": {
     "@formatjs/icu-messageformat-parser": "^3.5.3",
