@@ -8,7 +8,8 @@ TMP_DIR=${TMPDIR:-/tmp}/homeshare-verify
 # Set here on purpose, so a DATABASE_URL from the shell can never point this at a real database.
 export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:$PG_PORT/homeshare_test
 # Nothing else from the shell reaches the app: a failed check must not report to Sentry or serve another folder.
-unset SENTRY_DSN SENTRY_ENVIRONMENT SENTRY_RELEASE VITE_SENTRY_DSN WEB_DIR APP_ENV \
+unset SENTRY_DSN SENTRY_ENVIRONMENT SENTRY_RELEASE VITE_SENTRY_DSN VITE_SENTRY_ENVIRONMENT VITE_SENTRY_TRACES_SAMPLE_RATE \
+  WEB_DIR APP_ENV CRON_SECRET SCHEDULED_JOBS DATABASE_POOL_MAX \
   NEXT_PUBLIC_VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY VAPID_SUBJECT GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
 
 fail() { echo "FAIL: $*" >&2; exit 1; }

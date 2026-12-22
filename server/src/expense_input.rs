@@ -180,6 +180,8 @@ mod tests {
         let split = |ps: Value| code(json!({ "description": "a", "amount": 1, "payerId": 1, "splitEqually": false, "participants": ps }));
         assert_eq!(split(json!([{ "userId": 1, "amount": 0.5 }, { "userId": 1, "amount": 0.5 }])), "PARTICIPANT_DUPLICATE");
         assert_eq!(split(json!([{ "userId": 1, "amount": 0.5 }, { "userId": 1.0, "amount": 0.5 }])), "PARTICIPANT_DUPLICATE"); // the same id in JSON
+        assert_eq!(split(json!([{ "userId": "a", "amount": 0.5 }, { "userId": "a", "amount": 0.5 }])), "PARTICIPANT_DUPLICATE");
+        assert_eq!(split(json!([{ "userId": "a", "amount": 0.5 }, { "userId": "b", "amount": 0.5 }])), "ok"); // refused later: not a number
         assert_eq!(split(json!([{ "userId": 1, "amount": -1 }])), "PARTICIPANT_NEGATIVE");
         assert_eq!(split(json!([{ "userId": 1, "amount": 0.999 }])), "PARTICIPANT_PRECISION");
         assert_eq!(split(json!([{ "userId": 1, "amount": 0.5 }])), "PARTICIPANTS_SUM_MISMATCH");
