@@ -37,6 +37,18 @@ describe("layout: category list (criteria 1, 2)", () => {
     expect(layout).toContain("t(`categories.${id}.hint`)");
   });
 
+  it("ends with What's new: the changelog on GitHub in a new tab, in Portuguese for pt and in English for the others", () => {
+    expect(layout).toContain('const CHANGELOG = "https://github.com/fernandorff/home-share-app/blob/main/CHANGELOG";');
+    expect(layout).toContain('href={`${CHANGELOG}${locale === "pt" ? ".pt-BR" : ""}.md`}');
+    expect(layout).toMatch(/target="_blank"\s+rel="noopener noreferrer"/);
+    expect(layout).toMatch(/CATEGORIES\.map[\s\S]+t\("whatsNew\.label"\)[\s\S]+t\("whatsNew\.hint"\)[\s\S]+<\/ul>/);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.pt-BR.md"]) expect(read(file)).not.toBe("");
+    for (const messages of [en, pt, es, fr]) {
+      expect(messages.Settings.whatsNew.label).toBeTruthy();
+      expect(messages.Settings.whatsNew.hint).toBeTruthy();
+    }
+  });
+
   it("below md: the list alone on /settings, the category alone (with a back link) elsewhere; both from md", () => {
     expect(layout).toContain('const isIndex = pathname === "/settings";');
     expect(layout).toContain('isIndex ? "" : "hidden md:block"');

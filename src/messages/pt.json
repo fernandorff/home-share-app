@@ -916,6 +916,10 @@
         "hint": "Sair de todos os aparelhos"
       }
     },
+    "whatsNew": {
+      "label": "Novidades",
+      "hint": "O que mudou no app (abre o GitHub)"
+    },
     "preview": {
       "groceries": "Mercado",
       "power": "Energia",

@@ -916,6 +916,10 @@
         "hint": "Cerrar sesión en todos los dispositivos"
       }
     },
+    "whatsNew": {
+      "label": "Novedades",
+      "hint": "Cambios recientes, en inglés (abre GitHub)"
+    },
     "preview": {
       "groceries": "Supermercado",
       "power": "Luz",
