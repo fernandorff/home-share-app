@@ -916,6 +916,10 @@
         "hint": "Log out of every device"
       }
     },
+    "whatsNew": {
+      "label": "What's new",
+      "hint": "Recent changes (opens GitHub)"
+    },
     "preview": {
       "groceries": "Groceries",
       "power": "Electricity",

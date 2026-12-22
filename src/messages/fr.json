@@ -916,6 +916,10 @@
         "hint": "Se déconnecter de tous les appareils"
       }
     },
+    "whatsNew": {
+      "label": "Nouveautés",
+      "hint": "Changements récents, en anglais (ouvre GitHub)"
+    },
     "preview": {
       "groceries": "Courses",
       "power": "Électricité",
