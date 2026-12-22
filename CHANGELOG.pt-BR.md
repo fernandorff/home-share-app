@@ -18,6 +18,7 @@ O que mudou para quem usa o Home Share. O app não tem número de versão, entã
 
 ### Corrigido
 
+- Ao rolar uma lista longa de despesas, ela podia parar antes das mais antigas. Agora carrega até o fim. ([#104](https://github.com/fernandorff/home-share-app/pull/104))
 - "Por pessoa" podia mostrar só parte das despesas de um mês ao lado do total do mês inteiro. Agora carrega todas. ([#107](https://github.com/fernandorff/home-share-app/pull/107))
 - Algumas despesas lançadas até março de 2026 apareciam um dia antes, às vezes no mês errado. Os totais e os saldos não mudaram. ([#107](https://github.com/fernandorff/home-share-app/pull/107))
 - Limpar a observação de uma despesa agora funciona. Antes, o texto antigo continuava lá. ([#99](https://github.com/fernandorff/home-share-app/pull/99))

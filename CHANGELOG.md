@@ -18,6 +18,7 @@ What changed for people who use Home Share. The app has no version numbers, so e
 
 ### Fixed
 
+- Scrolling a long expense list could stop before the older expenses. It now loads to the end. ([#104](https://github.com/fernandorff/home-share-app/pull/104))
 - "By person" could show only part of a month's expenses next to the total for the whole month. It now loads all of them. ([#107](https://github.com/fernandorff/home-share-app/pull/107))
 - Some expenses saved up to March 2026 appeared one day early, sometimes in the wrong month. Totals and balances did not change. ([#107](https://github.com/fernandorff/home-share-app/pull/107))
 - Clearing the notes of an expense now works. The old text used to stay. ([#99](https://github.com/fernandorff/home-share-app/pull/99))
