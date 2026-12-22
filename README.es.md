@@ -9,6 +9,8 @@ para varios hogares.
 
 **🔗 En vivo:** https://homeshare.fernandorffdev.com
 
+![Pantalla de saldos: cuánto recibe o debe cada persona, y quién paga a quién](docs/media/balances.png)
+
 Una interfaz **retro editorial mono** (estética de recibo/libro contable): monoespaciada,
 números tabulares, líneas punteadas y un único acento de "sello". Mobile-first, con
 animaciones de entrada escalonadas y esqueletos de carga (respetando `prefers-reduced-motion`).
