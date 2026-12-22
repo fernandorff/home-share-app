@@ -1,62 +1,67 @@
 # Claude Code Preferences
 
 ## Response Format
-- Mostrar skills ativas no início: `**Skills ativas:** skill-name`
+- Show the active skills at the start: `**Skills ativas:** skill-name`
 
-## Projeto
+## Project
 
-**Home Share** (ex-"La Casa das Bolitas") — app de **despesas compartilhadas** de uma casa.
-**Servidor Rust/Axum** (`server/`) que serve a API JSON e a tela React gerada pelo **Vite** (`src/`), **same-origin**.
-Produção: Fly.io (São Paulo) + Neon (São Paulo) + Cloudflare. A versão Next.js antiga fica no repositório
-`fernandorff/home-share-next`.
+**Home Share** (formerly "La Casa das Bolitas"): a **shared-expenses** app for one house.
+A **Rust/Axum server** (`server/`) serves the JSON API and the React web app built by **Vite** (`src/`), **same-origin**.
+Production: Fly.io (São Paulo) + Neon (São Paulo) + Cloudflare. The old Next.js version lives in the
+`fernandorff/home-share-next` repository.
 
-- **Inglês em TUDO**: código, comentários, mensagens de erro, banco (schema sem `@map`) e URLs
-  de página. Texto de UI só via i18n (`src/messages/`, EN/PT/ES/FR); erros de API carregam
-  `code` que o client traduz (namespaces `ApiErrors`/`CsvErrors`, hook `useApiError`).
-- **Auth**: **cookie httpOnly** `homeshare_session` (JWT HS256) — **NÃO** Bearer. Login/
-  register/set-password setam o cookie e retornam só `{ user }` (token vai no cookie).
-  Sessão deslizante de 30 dias (ADR 0013): `POST /api/auth/logout` sai só deste aparelho;
-  `POST /api/auth/logout-all` revoga todos (bump de `sessionVersion`).
-  **Login com Google** (OAuth) em `/api/auth/google[/callback]`, guarded por `GOOGLE_CLIENT_ID/SECRET` (mesmo cookie de sessão).
-- **Casa ativa**: cookie httpOnly `homeshare_group` (preferência; a membership no banco é a
-  autoridade). Trocar de casa = `POST /api/groups/active` `{ groupId }`. **Sem header X-Group-Id.**
-  No Rust: extratores `Session` (`server/src/auth.rs`) e `ActiveHouse` (`server/src/house.rs`).
-  `groupId` NUNCA vem do body.
-- **Dinheiro**: centavos inteiros (`server/src/money.rs`; na tela, `lib/currency`: toCents/fromCents/splitCents);
-  banco em `Decimal(10,2)` → `amount`/`participant.amount` serializam como **string** no JSON
-  (balances vêm como number). Comparações exatas, sem epsilon.
-- **Same-origin**: sem CORS no código. O front usa o wrapper `lib/api` (cookies automáticos).
+- **English EVERYWHERE**: code, comments, error messages, database (schema without `@map`) and page URLs.
+  UI text only through i18n (`src/messages/`, EN/PT/ES/FR); API errors carry a `code` that the client translates
+  (`ApiErrors`/`CsvErrors` namespaces, `useApiError` hook).
+- **Auth**: **httpOnly cookie** `homeshare_session` (JWT HS256), **NOT** Bearer. Login and register set the cookie and
+  return only `{ user }` (the token goes in the cookie). Creating or changing the password is `POST /api/auth/password`:
+  it needs a session, renews the cookie and returns `{ ok: true }`.
+  30-day sliding session (ADR 0013): `POST /api/auth/logout` signs out this device only;
+  `POST /api/auth/logout-all` revokes all of them (bumps `sessionVersion`).
+  **Google sign-in** (OAuth) at `/api/auth/google[/callback]`, guarded by `GOOGLE_CLIENT_ID/SECRET` (same session cookie).
+- **Active house**: httpOnly cookie `homeshare_group` (a preference; the membership in the database is the
+  authority). Switching houses = `POST /api/groups/active` `{ groupId }`. **No X-Group-Id header.**
+  In Rust: the `Session` (`server/src/auth.rs`) and `ActiveHouse` (`server/src/house.rs`) extractors.
+  The house a request reads or writes NEVER comes from the body. The only endpoint that accepts `groupId` is the switch
+  above, which checks the membership. `expectedGroupId`, on some writes, only rejects a stale form (409); it never
+  picks the house.
+- **Money**: integer cents (`server/src/money.rs`; on screen, `lib/currency`: toCents/fromCents/splitCents);
+  `Decimal(10,2)` in the database → `amount`/`participant.amount` serialize as a **string** in JSON
+  (balances come as a number). Exact comparisons, no epsilon.
+- **Same-origin**: no CORS in the code. The front end uses the `lib/api` wrapper (cookies are automatic).
 
-## Estrutura
+## Structure
 
 ```
-server/                   # Rust/Axum: API (/api/*), tela estática (dist/), tarefas diárias, push
-├── src/main.rs           # rotas e camadas (headers de segurança, rate limit)
-├── src/routes/           # um arquivo por grupo de rotas (expenses, groups, balances, push, jobs, …)
+server/                   # Rust/Axum: API (/api/*), static web app (dist/), daily jobs, push
+├── src/main.rs           # routes and layers (session gate on /api, security headers, gzip)
+├── src/routes/           # one file per route group (expenses, groups, balances, push, jobs, …)
+├── src/rate_limit.rs     # rate limit, called inside the handlers (login, register, join, …)
 └── src/auth.rs, house.rs, money.rs, db.rs, config.rs, …
-src/                      # tela React (Vite)
-├── vite/                 # main.tsx (entrada), routes.tsx (react-router), shims/ (link, navigation)
+src/                      # React web app (Vite)
+├── vite/                 # main.tsx (entry), routes.tsx (react-router), shims/ (link, navigation)
 ├── app/
-│   ├── auth/**           # páginas públicas (login, register, set-password)
-│   └── (app)/**          # área logada (expenses, balances, shopping, catalogs, activity, house, settings, …)
-├── components/           # ui/ (design system retro-mono), app/ (AppChrome, Onboarding), expenses/, …
+│   ├── auth/**           # public pages (login, register)
+│   └── (app)/**          # logged-in area (expenses, balances, shopping, catalogs, activity, house, settings, …)
+├── components/           # ui/ (retro-mono design system), app/ (AppChrome, Onboarding), expenses/, …
 ├── lib/                  # api (client), session, format, members, currency, …
 └── messages/             # i18n EN/PT/ES/FR
-prisma/                   # schema.prisma + migrations (Prisma só como ferramenta de migração)
+prisma/                   # schema.prisma + migrations (Prisma only as the migration tool)
 ```
 
-## Convenções
-- UI retro editorial mono: monoespaçado, `tabular-nums`, regras pontilhadas, 1 acento "stamp".
-  Mobile-first; animações de entrada (`reveal`/`revealDelay`) + skeletons, atrás de `prefers-reduced-motion`.
-- Validações de input nas rotas (limites: descrição 200, notas 1000, CSV 1000 linhas/1MB).
-- Gates (os mesmos da CI): `npx tsc --noEmit`, `npm run lint`, `npm run test` (vitest), `npm run build` (Vite) e
-  `cargo test --manifest-path server/Cargo.toml`. Esses não tocam banco. A CI roda o `cargo test` com
-  `--features db-tests` (suíte de isolamento entre casas, spec 014) num banco descartável `homeshare_test` do Postgres
-  do próprio job. A suíte recusa banco que não seja local com nome terminado em `_test`, e recusa `SENTRY_DSN` setado.
-  A CI também roda um teste de tela (`e2e/smoke.spec.ts`, Playwright + Chromium) contra o servidor Rust servindo
-  `dist/`, num banco descartável `homeshare_e2e`; falhou, não tem deploy. Localmente não instalar o Chromium do
-  Playwright (regra de navegador): a prova é a CI.
-  Rodar local num Postgres descartável (nunca o `homeshare_dev` nem o de produção):
+## Conventions
+- UI: 4 themes (`src/lib/theme.ts`) that swap only tokens (colors, fonts, radii), never the layout. The default theme is
+  retro editorial mono: monospaced, `tabular-nums`, dotted rules, 1 "stamp" accent.
+  Mobile-first; entrance animations (`reveal`/`revealDelay`) + skeletons, behind `prefers-reduced-motion`.
+- Input validation in the routes (limits: description 200, notes 1000, CSV 1000 rows/1MB).
+- Gates (CI runs them too): `npx tsc --noEmit`, `npm run lint`, `npm run test` (vitest), `npm run build` (Vite) and
+  `cargo test --manifest-path server/Cargo.toml`. These do not touch a database. CI runs `cargo test` with
+  `--features db-tests` (the tenant-isolation suite, spec 014) on a throwaway `homeshare_test` database in the job's own
+  Postgres. The suite refuses any database that is not local with a name ending in `_test`, and refuses a set `SENTRY_DSN`.
+  CI also checks that the migrations reproduce the schema, and runs the browser tests (`e2e/*.spec.ts`, Playwright +
+  Chromium) against the Rust server serving `dist/`, on a throwaway `homeshare_e2e` database; if they fail, there is no
+  deploy. Do not install Playwright's Chromium locally (browser rule): CI is the proof.
+  To run locally, use a throwaway Postgres (never `homeshare_dev` or production):
   ```sh
   docker run -d --rm --name homeshare-test-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5442:5432 postgres:16-alpine
   DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5442/homeshare_test npx prisma migrate deploy
@@ -64,12 +69,13 @@ prisma/                   # schema.prisma + migrations (Prisma só como ferramen
     cargo test --manifest-path server/Cargo.toml --features db-tests
   docker stop homeshare-test-pg
   ```
-- **Uma branch só: `main`.** Trabalho em branch curta → PR para a `main` (a CI roda os gates) → merge = deploy:
-  a CI aplica as migrações pendentes no banco de produção, faz `flyctl deploy` e confere `/api/health?db=1`.
-- Schema só via **migrations** (`prisma/migrations`; CI falha sem migration). Migrations **aditivas**: o servidor
-  antigo continua rodando com o schema novo até o deploy trocá-lo.
-- Datas: convenção `T12:00:00` local na escrita; formata em UTC no export.
-- **Porquês de arquitetura** (auth, casa ativa, dinheiro — com alternativas rejeitadas):
-  `docs/decisions/` (ADRs, MADR, append-only). Consultar antes de mexer nessas áreas.
-- **Feature não-trivial** = spec primeiro: `docs/specs/NNN-nome/` (copiar `_TEMPLATE`;
-  critérios EARS verificáveis, tasks com caminho de arquivo + `_Requirements:_`).
+- **One branch only: `main`.** Work on a short branch → PR to `main` (CI runs the gates) → merge = deploy:
+  CI applies the pending migrations to the production database, runs `flyctl deploy` and checks `/api/health?db=1`.
+- Schema changes only through **migrations** (`prisma/migrations`; CI fails without one). Migrations are **additive**:
+  the old server keeps running on the new schema until the deploy replaces it.
+- Dates: a day without a time is stored as noon UTC (`T12:00:00`); the screen shows the browser's time zone and the
+  export formats in UTC.
+- **Why the architecture is the way it is** (with rejected alternatives): `docs/decisions/` (ADRs, MADR, append-only),
+  indexed in that folder's `README.md`. Before changing an area that has an ADR, read it (0014 supersedes 0004).
+- **Non-trivial feature** = spec first: `docs/specs/NNN-name/` (copy `_TEMPLATE`;
+  verifiable EARS criteria, tasks with file path + `_Requirements:_`).
