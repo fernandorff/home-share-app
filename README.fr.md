@@ -8,6 +8,8 @@ Comprend une liste de courses, des plateformes de paiement et la prise en charge
 
 **🔗 En ligne :** https://homeshare.fernandorffdev.com
 
+![Écran des soldes : ce que chacun reçoit ou doit, et qui paie qui](docs/media/balances.png)
+
 Une interface **rétro éditoriale mono** (esthétique ticket de caisse / grand livre) : police à chasse fixe,
 chiffres tabulaires, filets pointillés et un unique accent « tampon ». Conçue d'abord pour mobile, avec des
 animations d'entrée décalées et des squelettes de chargement (respectant `prefers-reduced-motion`).

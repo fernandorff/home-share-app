@@ -8,6 +8,8 @@ list, payment platforms, and multi-household support.
 
 **🔗 Live:** https://homeshare.fernandorffdev.com
 
+![Balances screen: how much each housemate gets or owes, and who pays whom](docs/media/balances.png)
+
 A **retro editorial mono** interface (receipt/ledger aesthetic): monospaced, tabular
 numbers, dotted rules, and a single "stamp" accent. Mobile-first, with staggered
 entrance animations and loading skeletons (respecting `prefers-reduced-motion`).

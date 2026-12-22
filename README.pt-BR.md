@@ -8,6 +8,8 @@ Inclui lista de compras, plataformas de pagamento e suporte a múltiplas casas.
 
 **🔗 No ar:** https://homeshare.fernandorffdev.com
 
+![Tela de saldos: quanto cada morador recebe ou deve, e quem paga a quem](docs/media/balances.png)
+
 Uma interface **retrô editorial mono** (estética de recibo/livro-caixa): monoespaçada, números
 tabulares, linhas pontilhadas e um único toque de "carimbo". Mobile-first, com animações de
 entrada escalonadas e esqueletos de carregamento (respeitando `prefers-reduced-motion`).
