@@ -112,7 +112,8 @@ pub fn validate(body: &Value) -> Result<ExpenseInput, ApiError> {
         if raw_participants.is_empty() {
             return Err(fail("A custom split needs at least one participant", "SPLIT_EMPTY"));
         }
-        let ids: Vec<String> = raw_participants.iter().map(|p| p["userId"].to_string()).collect();
+        // As a number first: 1 and 1.0 are the same id in JSON
+        let ids: Vec<String> = raw_participants.iter().map(|p| p["userId"].as_f64().map_or_else(|| p["userId"].to_string(), |n| n.to_string())).collect();
         if ids.iter().enumerate().any(|(i, id)| ids[..i].contains(id)) {
             return Err(fail("There is a duplicate participant in the split", "PARTICIPANT_DUPLICATE"));
         }
@@ -178,6 +179,7 @@ mod tests {
         assert_eq!(code(json!({ "description": "a", "amount": 1, "payerId": 1, "splitEqually": false })), "SPLIT_EMPTY");
         let split = |ps: Value| code(json!({ "description": "a", "amount": 1, "payerId": 1, "splitEqually": false, "participants": ps }));
         assert_eq!(split(json!([{ "userId": 1, "amount": 0.5 }, { "userId": 1, "amount": 0.5 }])), "PARTICIPANT_DUPLICATE");
+        assert_eq!(split(json!([{ "userId": 1, "amount": 0.5 }, { "userId": 1.0, "amount": 0.5 }])), "PARTICIPANT_DUPLICATE"); // the same id in JSON
         assert_eq!(split(json!([{ "userId": 1, "amount": -1 }])), "PARTICIPANT_NEGATIVE");
         assert_eq!(split(json!([{ "userId": 1, "amount": 0.999 }])), "PARTICIPANT_PRECISION");
         assert_eq!(split(json!([{ "userId": 1, "amount": 0.5 }])), "PARTICIPANTS_SUM_MISMATCH");
