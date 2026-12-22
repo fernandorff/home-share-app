@@ -59,8 +59,9 @@ screenshots/
 screenshot-*.png
 ss-*.png
 
-# claude
-.claude/
+# claude (only the shared skills are versioned)
+.claude/*
+!.claude/skills/
 .env.production
 
 # artifacts
