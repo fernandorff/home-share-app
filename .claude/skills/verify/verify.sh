@@ -7,16 +7,19 @@ BASE=http://127.0.0.1:$PORT
 TMP_DIR=${TMPDIR:-/tmp}/homeshare-verify
 # Set here on purpose, so a DATABASE_URL from the shell can never point this at a real database.
 export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:$PG_PORT/homeshare_test
+# Nothing else from the shell reaches the app: a failed check must not report to Sentry or serve another folder.
+unset SENTRY_DSN SENTRY_ENVIRONMENT SENTRY_RELEASE VITE_SENTRY_DSN WEB_DIR APP_ENV \
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY VAPID_SUBJECT GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 # request <jar> <expected status> <method> <path> [json]: prints the body, stops on another status
 request() {
   local jar=$TMP_DIR/$1.jar want=$2 method=$3 path=$4 body=${5:-} out status
-  local args=(-s -b "$jar" -c "$jar" -X "$method" -w '\n%{http_code}')
+  local args=(-sS -b "$jar" -c "$jar" -X "$method" -w '\n%{http_code}')
   [ -n "$body" ] && args+=(-H 'content-type: application/json' -d "$body")
   # localhost, not 127.0.0.1: curl only sends the Secure cookie over plain http to localhost
-  out=$(curl "${args[@]}" "http://localhost:$PORT$path")
+  out=$(curl "${args[@]}" "http://localhost:$PORT$path") || fail "$method $path: no answer from the server"
   status=${out##*$'\n'}
   [ "$status" = "$want" ] || fail "$method $path: expected $want, got $status: ${out%$'\n'*}"
   printf '%s' "${out%$'\n'*}"
@@ -41,7 +44,7 @@ serve)
 seed)
   mkdir -p "$TMP_DIR"; rm -f "$TMP_DIR"/*.jar
   run=$(date +%s) today=$(date +%F)
-  request owner 200 GET /api/health >/dev/null
+  timeout 60 sh -c "until curl -sf -o /dev/null $BASE/api/health; do sleep 1; done" || fail "no server on port $PORT; is serve running?"
   request owner 201 POST /api/auth/register "{\"name\":\"Verify Owner\",\"username\":\"v-owner-$run\",\"password\":\"verify-password-123\"}" >/dev/null
   request member 201 POST /api/auth/register "{\"name\":\"Verify Member\",\"username\":\"v-member-$run\",\"password\":\"verify-password-123\"}" >/dev/null
   code=$(request owner 201 POST /api/groups '{"name":"Verify House"}' | grep -oE '"joinCode":"[^"]+"' | cut -d'"' -f4)
@@ -60,7 +63,7 @@ seed)
 down)
   [ -f "$TMP_DIR/server.pid" ] && kill "$(cat "$TMP_DIR/server.pid")" 2>/dev/null || true
   rm -rf "$TMP_DIR"
-  docker stop $PG
+  docker rm -f $PG >/dev/null 2>&1 || true
   ;;
 *) fail "usage: verify.sh up|serve|seed|down" ;;
 esac
