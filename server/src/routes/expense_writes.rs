@@ -19,8 +19,6 @@ use axum::{
 use deadpool_postgres::GenericClient;
 use serde_json::{json, Value};
 
-type Fail<'a> = &'a dyn Fn(&dyn std::fmt::Display) -> ApiError;
-
 /// assertExpectedGroup: a form opened before a house switch in another tab must not write to the new house.
 fn stale_group(group_id: i32, body: &Value) -> Result<(), ApiError> {
     match body["expectedGroupId"].as_f64() {
@@ -33,9 +31,13 @@ fn stale_group(group_id: i32, body: &Value) -> Result<(), ApiError> {
     }
 }
 
-/// A user id as Prisma would bind it to an Int column; anything else makes its query fail (500).
-fn user_id(v: &Value, fail: Fail) -> Result<i32, ApiError> {
-    input::integer(v).filter(|n| (i32::MIN as f64..=i32::MAX as f64).contains(n)).map(|n| n as i32).ok_or_else(|| fail(&"user id is not an Int"))
+fn not_a_member() -> ApiError {
+    ApiError::plain(StatusCode::BAD_REQUEST, "Payer or participant is not a member of this house")
+}
+
+/// A user id that fits the Int column; anything else can't be a member.
+fn user_id(v: &Value) -> Result<i32, ApiError> {
+    input::integer(v).filter(|n| (i32::MIN as f64..=i32::MAX as f64).contains(n)).map(|n| n as i32).ok_or_else(not_a_member)
 }
 
 /// allActiveGroupMembers: every id is a CURRENT member (ex-members can't be put on an expense).
@@ -85,12 +87,12 @@ async fn members(db: &impl GenericClient, group_id: i32) -> Result<Vec<(i32, boo
 }
 
 /// The shares to store: an equal split over `member_ids` (remainder cent by cent from the first), or the custom split.
-fn shares(v: &ExpenseInput, member_ids: &[i32], fail: Fail) -> Result<Vec<(i32, i64)>, ApiError> {
+fn shares(v: &ExpenseInput, member_ids: &[i32]) -> Result<Vec<(i32, i64)>, ApiError> {
     if v.split_equally || v.participants.is_empty() {
         let split = money::split_cents(v.cents, member_ids.len() as i64);
         return Ok(member_ids.iter().copied().zip(split).collect());
     }
-    v.participants.iter().map(|(id, cents)| Ok((user_id(id, fail)?, *cents))).collect()
+    v.participants.iter().map(|(id, cents)| Ok((user_id(id)?, *cents))).collect()
 }
 
 pub(crate) async fn insert_participants(db: &impl GenericClient, expense_id: i32, shares: &[(i32, i64)]) -> Result<(), tokio_postgres::Error> {
@@ -115,16 +117,16 @@ pub async fn create(State(state): State<AppState>, house: ActiveHouse, body: Byt
     let v = expense_input::validate(&body)?;
     let mut db = state.pool.get().await.map_err(|e| fail(&e))?;
 
-    let mut involved = vec![user_id(&v.payer_id, &fail)?];
+    let mut involved = vec![user_id(&v.payer_id)?];
     for (id, _) in &v.participants {
-        involved.push(user_id(id, &fail)?);
+        involved.push(user_id(id)?);
     }
     if !all_active(&db, house.group_id, &involved).await.map_err(|e| fail(&e))? {
-        return Err(ApiError::plain(StatusCode::BAD_REQUEST, "Payer or participant is not a member of this house"));
+        return Err(not_a_member());
     }
     check_tags(&db, house.group_id, &v).await.map_err(|e| fail(&e))??;
     let member_ids: Vec<i32> = members(&db, house.group_id).await.map_err(|e| fail(&e))?.into_iter().filter(|m| m.1).map(|m| m.0).collect();
-    let shares = shares(&v, &member_ids, &fail)?;
+    let shares = shares(&v, &member_ids)?;
 
     let actor = house.session.user_id as i32;
     let tx = db.transaction().await.map_err(|e| fail(&e))?;
@@ -191,18 +193,18 @@ pub async fn update(State(state): State<AppState>, house: ActiveHouse, Path(publ
     let id = existing["id"].as_i64().unwrap_or_default() as i32;
     let mut existing_involved = vec![existing["payerId"].as_i64().unwrap_or_default() as i32];
     existing_involved.extend(existing["participants"].as_array().into_iter().flatten().map(|p| p["userId"].as_i64().unwrap_or_default() as i32));
-    let mut involved = vec![user_id(&v.payer_id, &fail)?];
+    let mut involved = vec![user_id(&v.payer_id)?];
     for (pid, _) in &v.participants {
-        involved.push(user_id(pid, &fail)?);
+        involved.push(user_id(pid)?);
     }
     let newly: Vec<i32> = involved.iter().copied().filter(|u| !existing_involved.contains(u)).collect();
     if !all_active(&db, house.group_id, &newly).await.map_err(|e| fail(&e))? {
-        return Err(ApiError::plain(StatusCode::BAD_REQUEST, "Payer or participant is not a member of this house"));
+        return Err(not_a_member());
     }
     check_tags(&db, house.group_id, &v).await.map_err(|e| fail(&e))??;
     let member_ids: Vec<i32> = members(&db, house.group_id).await.map_err(|e| fail(&e))?
         .into_iter().filter(|(u, active)| *active || existing_involved.contains(u)).map(|m| m.0).collect();
-    let shares = shares(&v, &member_ids, &fail)?;
+    let shares = shares(&v, &member_ids)?;
 
     let actor = house.session.user_id as i32;
     let tx = db.transaction().await.map_err(|e| fail(&e))?;
