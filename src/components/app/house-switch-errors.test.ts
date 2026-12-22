@@ -18,3 +18,14 @@ describe("house switch failures show a toast instead of an unhandled rejection",
     expect(pick).toMatch(/catch \(err\) \{\s*toast\(apiErr\(err, th\("switchError"\)\), "error"\);/);
   });
 });
+
+describe("a failed load after a house switch does not show the previous house's data", () => {
+  it("useFetch clears the data before it asks for the new house's", () => {
+    const hook = read("src/lib/use-fetch.ts");
+    expect(hook).toMatch(/if \(!enabled\) return;\s*setData\(null\);[^\n]*\s*reload\(\);/);
+  });
+
+  it("the catalogs then say the load failed, not that the list is empty", () => {
+    expect(read("src/components/app/TagManager.tsx")).toContain('{t(data ? "emptyHint" : "loadError")}');
+  });
+});
