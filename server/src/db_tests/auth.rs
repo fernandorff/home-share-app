@@ -133,6 +133,24 @@ async fn amounts_that_round_to_zero_are_refused() {
     alice.send("POST", "/api/recurring-expenses", rule).await.refused(400, "AMOUNT_INVALID");
 }
 
+/// An id that is not an integer is the caller's mistake (400), not a server failure.
+#[tokio::test]
+async fn non_integer_payer_or_participant_is_refused() {
+    let fx = two_houses().await;
+    let alice = fx.alice.in_house(fx.a.id);
+    let message = "Payer or participant is not a member of this house";
+    let bodies = [
+        json!({ "description": "x", "amount": 1, "payerId": alice.id.to_string() }),
+        json!({ "description": "x", "amount": 1, "payerId": alice.id, "splitEqually": false, "participants": [{ "userId": alice.id.to_string(), "amount": 1 }] }),
+    ];
+    let valid = json!({ "description": "x", "amount": 1, "payerId": alice.id });
+    let id = alice.send("POST", "/api/expenses", valid).await.is(201).body["expense"]["publicId"].as_str().unwrap().to_string();
+    for body in bodies {
+        alice.send("POST", "/api/expenses", body.clone()).await.refused(400, message);
+        alice.send("PUT", &format!("/api/expenses/{id}"), body).await.refused(400, message);
+    }
+}
+
 /// A payment is deleted only by who recorded it, who paid it, or a house admin (the same rule as expenses).
 #[tokio::test]
 async fn only_the_recorder_payer_or_admin_deletes_a_payment() {
