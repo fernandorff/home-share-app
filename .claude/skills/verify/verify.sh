@@ -62,7 +62,9 @@ seed)
   echo "OK username=v-owner-$run"
   ;;
 down)
-  [ -f "$TMP_DIR/server.pid" ] && kill "$(cat "$TMP_DIR/server.pid")" 2>/dev/null || true
+  pid=$(cat "$TMP_DIR/server.pid" 2>/dev/null || true)
+  # After a crash the pid may belong to another program. Cut to 15 letters because Linux ps cuts the name there.
+  if [ -n "$pid" ] && ps -p "$pid" | grep -q home-share-serv; then kill "$pid" || true; fi
   rm -rf "$TMP_DIR"
   docker rm -f $PG >/dev/null 2>&1 || true
   ;;
