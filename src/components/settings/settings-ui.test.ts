@@ -41,6 +41,7 @@ describe("layout: category list (criteria 1, 2)", () => {
     expect(layout).toContain('const CHANGELOG = "https://github.com/fernandorff/home-share-app/blob/main/CHANGELOG";');
     expect(layout).toContain('href={`${CHANGELOG}${locale === "pt" ? ".pt-BR" : ""}.md`}');
     expect(layout).toMatch(/target="_blank"\s+rel="noopener noreferrer"/);
+    expect(layout).toMatch(/CATEGORIES\.map[\s\S]+t\("whatsNew\.label"\)[\s\S]+t\("whatsNew\.hint"\)[\s\S]+<\/ul>/);
     for (const file of ["CHANGELOG.md", "CHANGELOG.pt-BR.md"]) expect(read(file)).not.toBe("");
     for (const messages of [en, pt, es, fr]) {
       expect(messages.Settings.whatsNew.label).toBeTruthy();
