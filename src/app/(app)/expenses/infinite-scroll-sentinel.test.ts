@@ -22,7 +22,7 @@ describe("Expenses infinite-scroll sentinels", () => {
 describe("By person loads every page", () => {
   const page = readFileSync(join(process.cwd(), "src/app/(app)/expenses/page.tsx"), "utf8").replace(/\r\n/g, "\n");
 
-  it("keeps asking for the next page while the view is open", () => {
-    expect(page).toContain(`if (view === "byPayer" && byPersonState.hasMore && !byPersonState.loadingMore && !byPersonState.initialLoading) loadMoreByPerson();`);
+  it("keeps asking for the next page while the view is open, and stops when one fails", () => {
+    expect(page).toContain(`if (view === "byPayer" && byPersonState.hasMore && !byPersonState.loadingMore && !byPersonState.initialLoading && !byPersonState.error) loadMoreByPerson();`);
   });
 });

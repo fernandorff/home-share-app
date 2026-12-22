@@ -143,7 +143,7 @@ export function TagManager({
           <SkeletonRows rows={2} />
         </div>
       ) : items.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-faint">{t("emptyHint")}</p>
+        <p className="px-4 py-4 text-sm text-faint">{t(data ? "emptyHint" : "loadError")}</p>
       ) : (
         <ul className="py-1">
           {items.map((c, i) => (

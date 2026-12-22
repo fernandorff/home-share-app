@@ -156,3 +156,37 @@ async fn only_the_recorder_payer_or_admin_deletes_a_payment() {
     let path = record(&alice, bea.id, alice.id).await;
     bea.send("DELETE", &path, Value::Null).await.is(200);
 }
+
+/// Joining waits for a leave in progress: read before the last admin's exit, the joiner would come in as a plain
+/// member of a house with no admin. The test plays the leave by hand (same lock as `remove_member`).
+#[tokio::test]
+async fn joining_while_the_last_admin_leaves_makes_the_joiner_admin() {
+    let (app, state) = server();
+    let sfx = suffix();
+    let (alice, bea, carl) = (register(&app, "Alice", &sfx).await, register(&app, "Bea", &sfx).await, register(&app, "Carl", &sfx).await);
+    // A first join (Bea) and a rejoin (Carl, who had left) take different branches.
+    for (joiner, rejoin) in [(bea, false), (carl, true)] {
+        let (house, _, code) = create_house(&alice, &format!("Race {sfx} {rejoin}")).await;
+        if rejoin {
+            join(&joiner, &code).await;
+            joiner.in_house(house).send("POST", "/api/groups/active/leave", Value::Null).await.is(200);
+        }
+        let mut db = state.pool.get().await.expect("connection");
+        let tx = db.transaction().await.expect("transaction");
+        tx.execute(r#"SELECT 1 FROM "Group" WHERE "id" = $1 FOR UPDATE"#, &[&house]).await.expect("lock");
+        tx.execute(r#"UPDATE "GroupMember" SET "leftAt" = now() WHERE "groupId" = $1 AND "userId" = $2"#, &[&house, &alice.id]).await.expect("leave");
+        let joining = tokio::spawn({
+            let (joiner, code) = (joiner.clone(), code.clone());
+            async move { join(&joiner, &code).await }
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        tx.commit().await.expect("commit");
+        joining.await.expect("join");
+        let role: String = db
+            .query_one(r#"SELECT "role"::text FROM "GroupMember" WHERE "groupId" = $1 AND "userId" = $2 AND "leftAt" IS NULL"#, &[&house, &joiner.id])
+            .await
+            .expect("membership")
+            .get(0);
+        assert_eq!(role, "ADMIN", "rejoin: {rejoin}");
+    }
+}

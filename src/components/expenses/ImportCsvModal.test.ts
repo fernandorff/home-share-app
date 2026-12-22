@@ -49,7 +49,7 @@ describe("ImportCsvModal outcome placement (R3-12)", () => {
 
 describe("ImportCsvModal template", () => {
   it("uses a platform the import accepts (a system key, not its display name)", () => {
-    // The sample row is "description,amount,date,platform,notes"; the import rejects display names like "Mercado Livre".
+    // The sample row is "description,amount,date,platform,notes"; a key works in every language, unlike a display name.
     const sample = source.match(/CSV_TEMPLATE =[\s\S]*?\+\s*'([^']*)\\n'/)?.[1];
     expect(sample).toBeDefined();
     expect(DEFAULT_PLATFORMS as readonly string[]).toContain(sample!.split(",")[3]);

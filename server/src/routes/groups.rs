@@ -203,32 +203,36 @@ pub async fn join(State(state): State<AppState>, Session(session): Session, body
     if !valid_join_code(&code) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Invalid code — must be 6 characters", "INVALID_CODE_FORMAT"));
     }
-    let db = state.pool.get().await.map_err(|e| fail(&e))?;
+    let mut db = state.pool.get().await.map_err(|e| fail(&e))?;
     let Some(group) = db.query(&group_sql(r#""joinCode" = $1"#), &[&code]).await.map_err(|e| fail(&e))?.first().map(group_row) else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "Invalid code — check with whoever invited you", "INVALID_CODE"));
     };
     let group_id = id_of(&group);
-    if let Some(existing) = membership(&db, actor, group_id).await.map_err(|e| fail(&e))? {
+    let tx = db.transaction().await.map_err(|e| fail(&e))?;
+    // Same lock as remove_member: someone joining while the last admin leaves must see that exit to become the admin.
+    tx.execute(r#"SELECT 1 FROM "Group" WHERE "id" = $1 FOR UPDATE"#, &[&group_id]).await.map_err(|e| fail(&e))?;
+    if let Some(existing) = membership(&tx, actor, group_id).await.map_err(|e| fail(&e))? {
         // Rejoining reactivates the same row; the old role does not survive it.
         if !existing["leftAt"].is_null() {
-            let role = role_for_joiner(&db, group_id).await.map_err(|e| fail(&e))?;
+            let role = role_for_joiner(&tx, group_id).await.map_err(|e| fail(&e))?;
             let sql = format!(r#"UPDATE "GroupMember" SET "leftAt" = NULL, "role" = $1::text::"GroupRole" WHERE "id" = $2 RETURNING {MEMBER_COLUMNS}{ISO}), to_char("leftAt", {ISO})"#);
-            let row = db.query_one(&sql, &[&role, &id_of(&existing)]).await.map_err(|e| fail(&e))?;
-            revise(&db, "GroupMember", group_id, Action::Update, actor, member_row(&row), &[]).await.map_err(|e| fail(&e))?;
+            let row = tx.query_one(&sql, &[&role, &id_of(&existing)]).await.map_err(|e| fail(&e))?;
+            revise(&tx, "GroupMember", group_id, Action::Update, actor, member_row(&row), &[]).await.map_err(|e| fail(&e))?;
         }
     } else {
         // Every row ever created counts, so an ex-member's color slot isn't handed to someone new.
-        let count: i64 = db.query_one(r#"SELECT count(*) FROM "GroupMember" WHERE "groupId" = $1"#, &[&group_id]).await.map_err(|e| fail(&e))?.get(0);
-        let role = role_for_joiner(&db, group_id).await.map_err(|e| fail(&e))?;
+        let count: i64 = tx.query_one(r#"SELECT count(*) FROM "GroupMember" WHERE "groupId" = $1"#, &[&group_id]).await.map_err(|e| fail(&e))?.get(0);
+        let role = role_for_joiner(&tx, group_id).await.map_err(|e| fail(&e))?;
         let sql = format!(
             r#"INSERT INTO "GroupMember" ("userId", "groupId", "role", "colorIndex") VALUES ($1, $2, $3::text::"GroupRole", $4)
                ON CONFLICT ("userId", "groupId") DO NOTHING RETURNING {MEMBER_COLUMNS}{ISO}), to_char("leftAt", {ISO})"#
         );
         // A concurrent double-tap already made the membership: joining stays idempotent.
-        if let Some(row) = db.query_opt(&sql, &[&actor, &group_id, &role, &((count % MEMBER_COLORS_COUNT) as i32)]).await.map_err(|e| fail(&e))? {
-            revise(&db, "GroupMember", group_id, Action::Create, actor, member_row(&row), &[]).await.map_err(|e| fail(&e))?;
+        if let Some(row) = tx.query_opt(&sql, &[&actor, &group_id, &role, &((count % MEMBER_COLORS_COUNT) as i32)]).await.map_err(|e| fail(&e))? {
+            revise(&tx, "GroupMember", group_id, Action::Create, actor, member_row(&row), &[]).await.map_err(|e| fail(&e))?;
         }
     }
+    tx.commit().await.map_err(|e| fail(&e))?;
     let out = json!({ "group": { "id": group_id, "publicId": group["publicId"], "name": group["name"] } });
     Ok(with_house_cookie(StatusCode::OK, group_id, out))
 }

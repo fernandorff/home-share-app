@@ -55,6 +55,7 @@ export function useFetch<T>(
 
   useEffect(() => {
     if (!enabled) return;
+    setData(null); // a failed load must not leave the previous house's data on screen
     reload();
   }, [activeGroup?.id, reload, enabled]);
 
